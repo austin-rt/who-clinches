@@ -19,7 +19,10 @@ interface SimulateButtonProps {
   games: GameLean[];
   teams: TeamMetadata[];
   dataLoading?: boolean;
-  onSimulateComplete?: (response: SimulateResponse) => void;
+  onSimulateComplete?: (
+    response: SimulateResponse,
+    overrides: SimulateRequestBody['overrides']
+  ) => void;
 }
 
 const SimulateButton = ({ games, teams, dataLoading, onSimulateComplete }: SimulateButtonProps) => {
@@ -59,7 +62,7 @@ const SimulateButton = ({ games, teams, dataLoading, onSimulateComplete }: Simul
     const inputKey = buildSimulateInputKey(games, overrides, season);
 
     if (lastSimulateRef.current?.inputKey === inputKey) {
-      onSimulateComplete?.(lastSimulateRef.current.result);
+      onSimulateComplete?.(lastSimulateRef.current.result, overrides);
       return;
     }
 
@@ -80,7 +83,7 @@ const SimulateButton = ({ games, teams, dataLoading, onSimulateComplete }: Simul
       lastSimulateRef.current = { inputKey, result: response };
 
       if (onSimulateComplete) {
-        onSimulateComplete(response);
+        onSimulateComplete(response, overrides);
       }
     } catch {
       // Mutation error is surfaced via RTK Query state; nothing else to do here.
