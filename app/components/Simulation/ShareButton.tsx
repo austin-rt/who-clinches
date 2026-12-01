@@ -7,20 +7,20 @@ import { FaXTwitter, FaThreads } from 'react-icons/fa6';
 import { IoSendOutline, IoCopyOutline, IoCheckmarkOutline, IoOpenOutline } from 'react-icons/io5';
 import { IconButton } from '../Common';
 import { isValidSport, isValidConference, type SportSlug } from '@/lib/constants';
-import type { SimulateResponse } from '../../store/api';
+import type { SimulateRequestBody, SimulateResponse } from '../../store/api';
 import type { GameLean } from '@/lib/types';
 
 interface ShareButtonProps {
   simulateResponse: SimulateResponse | null;
+  overrides: SimulateRequestBody['overrides'];
   games: GameLean[] | undefined;
 }
 
-const ShareButton = ({ simulateResponse, games }: ShareButtonProps) => {
+const ShareButton = ({ simulateResponse, overrides, games }: ShareButtonProps) => {
   const params = useParams();
   const sportParam = params.sport as string;
   const confParam = params.conf as string;
   const season = useAppSelector((state) => state.app.season);
-  const gamePicks = useAppSelector((state) => state.gamePicks.picks);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const fetchedHashRef = useRef<string | null>(null);
@@ -31,14 +31,6 @@ const ShareButton = ({ simulateResponse, games }: ShareButtonProps) => {
 
   useEffect(() => {
     if (!simulateResponse || !sport || !conf || !season) return;
-
-    const overrides: Record<string, { homeScore: number; awayScore: number }> = {};
-    Object.entries(gamePicks).forEach(([gameId, pick]) => {
-      overrides[gameId] = {
-        homeScore: (pick as { homeScore: number; awayScore: number }).homeScore,
-        awayScore: (pick as { homeScore: number; awayScore: number }).awayScore,
-      };
-    });
 
     const hash = JSON.stringify({ season, overrides });
     if (fetchedHashRef.current === hash) return;
@@ -64,7 +56,7 @@ const ShareButton = ({ simulateResponse, games }: ShareButtonProps) => {
         if (data?.url) setShareUrl(data.url);
       })
       .catch(() => {});
-  }, [simulateResponse, sport, conf, season, gamePicks, games]);
+  }, [simulateResponse, sport, conf, season, overrides, games]);
 
   if (!shareUrl || !conf || !season) return null;
 

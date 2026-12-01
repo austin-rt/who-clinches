@@ -42,3 +42,34 @@ test('share URL renders saved simulation results', async ({ page }) => {
   await expect(page.getByTestId('results-standings')).toBeVisible();
   await expect(page.getByTestId('results-games')).toBeVisible();
 });
+
+test('share is saved after the simulation it belongs to, with its picks', async ({ page }) => {
+  type Overrides = Record<string, { homeScore: number; awayScore: number }>;
+  const posts: { api: 'simulate' | 'share'; overrides: Overrides }[] = [];
+  page.on('request', (req) => {
+    if (req.method() !== 'POST') return;
+    const api = (['simulate', 'share'] as const).find((name) =>
+      req.url().includes(`/api/${name}/`)
+    );
+    if (api)
+      posts.push({ api, overrides: (req.postDataJSON() as { overrides: Overrides }).overrides });
+  });
+
+  await page.goto('/cfb/sec', { waitUntil: 'load' });
+  const simulateBtn = page.getByTestId('simulate-button');
+  await expect(simulateBtn).toBeEnabled({ timeout: 15_000 });
+  await simulateBtn.click();
+  await expect(page.getByTestId('share-section')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => posts.length).toBe(2);
+
+  await page
+    .getByRole('button', { name: /^Pick .+ to win$/, pressed: false })
+    .first()
+    .click();
+  await simulateBtn.click();
+
+  await expect.poll(() => posts.length).toBe(4);
+  expect(posts.map((p) => p.api)).toEqual(['simulate', 'share', 'simulate', 'share']);
+  expect(posts[2].overrides).not.toEqual(posts[0].overrides);
+  expect(posts[3].overrides).toEqual(posts[2].overrides);
+});
