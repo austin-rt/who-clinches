@@ -25,7 +25,7 @@ import {
   isValidConference,
   type SportSlug,
 } from '@/lib/constants';
-import { SimulateResponse } from '@/app/store/api';
+import { SimulateRequestBody, SimulateResponse } from '@/app/store/api';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import { clearAllPicks } from '@/app/store/gamePicksSlice';
 import { setStandingsOpen } from '@/app/store/uiSlice';
@@ -36,6 +36,9 @@ const ConferencePage = () => {
   const dispatch = useAppDispatch();
 
   const [simulateResponse, setSimulateResponse] = useState<SimulateResponse | null>(null);
+  const [simulatedOverrides, setSimulatedOverrides] = useState<SimulateRequestBody['overrides']>(
+    {}
+  );
   const [chatOpen, setChatOpen] = useState(false);
   const [initialMessage, setInitialMessage] = useState<string | null>(null);
   const [forceNewChat, setForceNewChat] = useState(false);
@@ -61,8 +64,12 @@ const ConferencePage = () => {
 
   useInSeason();
 
-  const handleSimulateComplete = (response: SimulateResponse) => {
+  const handleSimulateComplete = (
+    response: SimulateResponse,
+    overrides: SimulateRequestBody['overrides']
+  ) => {
     setSimulateResponse(response);
+    setSimulatedOverrides(overrides);
     dispatch(setStandingsOpen(true));
     setTimeout(() => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -151,7 +158,11 @@ const ConferencePage = () => {
           return (
             <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-6">
               <ChampionshipMatchup team1={team1} team2={team2} />
-              <ShareButton simulateResponse={simulateResponse} games={games} />
+              <ShareButton
+                simulateResponse={simulateResponse}
+                overrides={simulatedOverrides}
+                games={games}
+              />
             </div>
           );
         })()}
