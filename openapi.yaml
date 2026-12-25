@@ -154,32 +154,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/CfbdMonitorResponse'
 
-  /cfbd-alert-handler:
-    post:
-      summary: Webhook handler for CFBD API usage alerts
-      operationId: postCfbdAlertHandler
-      tags:
-        - Monitoring
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CfbdAlertRequest'
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CfbdAlertResponse'
-        '500':
-          description: Server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
   /stats/rankings:
     get:
       summary: Get CFP rankings for a season
@@ -665,47 +639,6 @@ components:
         timestamp:
           type: string
           format: date-time
-        error:
-          type: string
-          nullable: true
-
-    CfbdAlertRequest:
-      type: object
-      required:
-        - remainingCalls
-        - patronLevel
-        - threshold
-      properties:
-        remainingCalls:
-          type: integer
-          format: int32
-        patronLevel:
-          type: integer
-          format: int32
-        threshold:
-          type: integer
-          format: int32
-        message:
-          type: string
-          nullable: true
-        timestamp:
-          type: string
-          format: date-time
-          nullable: true
-
-    CfbdAlertResponse:
-      type: object
-      required:
-        - success
-      properties:
-        success:
-          type: boolean
-        method:
-          type: string
-          nullable: true
-        emailId:
-          type: string
-          nullable: true
         error:
           type: string
           nullable: true

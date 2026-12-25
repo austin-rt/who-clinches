@@ -1,4 +1,6 @@
 import type { UserInfo } from 'cfbd';
+import { sendEmail } from '@/lib/email';
+import { notificationHtml } from '@/lib/email-templates';
 import { logError } from '@/lib/errorLogger';
 
 const ALERT_COOLDOWN_MS = 60 * 60 * 1000;
@@ -25,78 +27,21 @@ const getAlertThreshold = (patronLevel: number): number => {
   return Math.floor(tierLimit * percentage);
 };
 
-const sendAlertViaWebhook = async (userInfo: UserInfo): Promise<void> => {
-  const webhookUrl = process.env.CFBD_ALERT_WEBHOOK_URL;
-  const alertHandlerUrl =
-    process.env.CFBD_ALERT_HANDLER_URL ||
-    (typeof window === 'undefined' && process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}/api/cfbd-alert-handler`
-      : null);
-
-  const targetUrl = webhookUrl || alertHandlerUrl;
-
-  if (!targetUrl) {
-    const errorMsg =
-      '[CFBD Alert] No alert URL configured. Set CFBD_ALERT_WEBHOOK_URL, CFBD_ALERT_HANDLER_URL, or ensure VERCEL_URL is set.';
-    const error = new Error(errorMsg);
-    await logError(error, {
-      action: 'send-alert-via-webhook',
-      hasWebhookUrl: !!webhookUrl,
-      hasAlertHandlerUrl: !!process.env.CFBD_ALERT_HANDLER_URL,
-      vercelUrl: process.env.VERCEL_URL,
-    });
-    throw error;
-  }
-
-  const { patronLevel, remainingCalls } = userInfo;
-  const threshold = getAlertThreshold(patronLevel);
-
-  const payload = {
-    patronLevel,
-    remainingCalls,
-    threshold,
-    isLow: remainingCalls < threshold,
-    timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || 'unknown',
-    message: `CFBD API remaining calls are low: ${remainingCalls} (Patron Level: ${patronLevel})`,
-  };
-
-  try {
-    // Add Vercel protection bypass if calling a Vercel URL and secret is available
-    let finalUrl = targetUrl;
-    const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-    if (bypassSecret && (targetUrl.includes('vercel.app') || targetUrl.includes('vercel.com'))) {
-      const urlObj = new URL(targetUrl);
-      urlObj.searchParams.set('x-vercel-protection-bypass', bypassSecret);
-      finalUrl = urlObj.toString();
-    }
-
-    const response = await fetch(finalUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+const sendLowCallsEmail = ({ patronLevel, remainingCalls }: UserInfo, threshold: number) =>
+  sendEmail({
+    from: 'api-alerts',
+    subject: `[CFBD API] Low Remaining Calls: ${remainingCalls}`,
+    html: notificationHtml('CFBD API Alert', [
+      { label: 'Remaining Calls', value: String(remainingCalls) },
+      { label: 'Patron Level', value: String(patronLevel) },
+      { label: 'Threshold', value: String(threshold) },
+      {
+        label: 'Message',
+        value: `CFBD API remaining calls are low: ${remainingCalls} (Patron Level: ${patronLevel})`,
       },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      const error = new Error(`Alert handler error: ${response.status} ${response.statusText}`);
-      await logError(error, {
-        action: 'send-alert-via-webhook',
-        targetUrl,
-        status: response.status,
-        statusText: response.statusText,
-      });
-      throw error;
-    }
-  } catch (error) {
-    await logError(error, {
-      action: 'send-alert-via-webhook',
-      targetUrl,
-    });
-    throw error;
-  }
-};
+      { label: 'Timestamp', value: new Date().toISOString() },
+    ]),
+  });
 
 export const sendLowCallsAlert = async (userInfo: UserInfo): Promise<void> => {
   const { remainingCalls, patronLevel } = userInfo;
@@ -111,10 +56,11 @@ export const sendLowCallsAlert = async (userInfo: UserInfo): Promise<void> => {
     return;
   }
 
+  lastAlertTimestamp = now;
   try {
-    await sendAlertViaWebhook(userInfo);
-    lastAlertTimestamp = now;
+    await sendLowCallsEmail(userInfo, threshold);
   } catch (error) {
+    lastAlertTimestamp = null;
     await logError(error, {
       action: 'send-low-calls-alert',
       remainingCalls,

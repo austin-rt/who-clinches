@@ -369,10 +369,7 @@ export const POST = async (request: NextRequest) => {
     }
 
     const { chatUserId, setCookie } = getOrCreateChatIdentity(request);
-    const hasBypassToken =
-      request.nextUrl.searchParams.get('x-vercel-protection-bypass') ===
-      process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-    const skipUsageCheck = !runtimeConfig.chatRateLimitOn || hasBypassToken || isMaintainer;
+    const skipUsageCheck = !runtimeConfig.chatRateLimitOn || isMaintainer;
 
     if (!skipUsageCheck) {
       const providerStatus = await isProviderAvailable();
