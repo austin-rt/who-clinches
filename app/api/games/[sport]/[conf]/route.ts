@@ -137,9 +137,9 @@ const fetchGamesFromCfbd = async (
       }),
       getTeams(season),
       getVenueMap(),
-      getRankings({ year: season }),
-      ratingReqs?.needsRatings ? getSp({ year: season }) : Promise.resolve(null),
-      ratingReqs?.needsRatings ? getFpi({ year: season }) : Promise.resolve(null),
+      getRankings({ year: season }).catch(() => null),
+      ratingReqs?.needsRatings ? getSp({ year: season }).catch(() => []) : null,
+      ratingReqs?.needsRatings ? getFpi({ year: season }).catch(() => []) : null,
       getScoreboardFromCfbd(conferenceMeta.cfbdId).catch(() => null),
     ] as const);
 

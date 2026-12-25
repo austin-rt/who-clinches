@@ -9,6 +9,7 @@ import {
 } from '@/lib/cfb/constants';
 import { CFBD_SEASON_TYPE } from '@/lib/constants';
 import { getDefaultSeasonFromCfbd } from '@/lib/cfb/helpers/get-default-season-cfbd';
+import { logError } from '@/lib/errorLogger';
 import type { SeasonPhase } from '@/lib/cfb/helpers/season-phase';
 import type { TeamIndexEntry } from '@/lib/cfb/helpers/fuzzy-team-matcher';
 import type { StandingEntry } from '@/lib/api-types';
@@ -73,9 +74,7 @@ interface ConferenceData {
   championship: string[];
 }
 
-export const loadConferenceData = async (
-  conf: CFBConferenceAbbreviation
-): Promise<ConferenceData> => {
+const loadConferenceData = async (conf: CFBConferenceAbbreviation): Promise<ConferenceData> => {
   const meta = CFB_CONFERENCE_METADATA[conf];
   const season = await getDefaultSeasonFromCfbd();
   const cfbdId = meta.cfbdId;
@@ -150,6 +149,14 @@ export const loadConferenceData = async (
     championship,
   };
 };
+
+export const tryLoadConferenceData = (
+  conf: CFBConferenceAbbreviation
+): Promise<ConferenceData | null> =>
+  loadConferenceData(conf).catch(async (error) => {
+    await logError(error, { action: 'chat-load-conference', conf });
+    return null;
+  });
 
 interface SeasonPhaseInfo {
   phase: SeasonPhase;

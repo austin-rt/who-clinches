@@ -1,7 +1,7 @@
 import { cfbdClient } from './cfbd-client';
 import { getSeasonAwareTtl } from './helpers/season-phase';
-import { fetch, persistRedisKey, expireRedisKey } from '@/lib/redis';
-import { getGamesCacheVerdict } from './helpers/games-cache-ttl';
+import { fetch, shortenRedisExpiry } from '@/lib/redis';
+import { getGamesCacheTtl } from './helpers/games-cache-ttl';
 import { CFBD_CONFERENCE_NAME_TO_ABBR } from '@/lib/cfb/constants';
 import type { Team } from 'cfbd';
 const KEY_PREFIX = 'cfbd:cfb';
@@ -37,15 +37,11 @@ export const getGames = async (params: {
   const games = await fetch(
     key,
     () => cfbdClient.getGames(params),
-    () => getSeasonAwareTtl(params.year)
+    (fresh) => getGamesCacheTtl(fresh)
   );
 
-  const verdict = getGamesCacheVerdict(games);
-  if (verdict.kind === 'persist') {
-    await persistRedisKey(key);
-  } else if (verdict.kind === 'expire') {
-    await expireRedisKey(key, verdict.ttlSeconds);
-  }
+  const ttlSeconds = getGamesCacheTtl(games);
+  if (ttlSeconds !== undefined) await shortenRedisExpiry(key, ttlSeconds);
 
   return games;
 };

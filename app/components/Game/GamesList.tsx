@@ -44,7 +44,11 @@ const GamesList = ({ onReset }: GamesListProps) => {
   }
 
   if (isError) {
-    return <div>Error loading games</div>;
+    return (
+      <div className="py-8 text-center">
+        <p className="text-base-content/70">Error loading games</p>
+      </div>
+    );
   }
 
   const totalGames =

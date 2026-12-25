@@ -185,16 +185,34 @@ export const getUserInfoFromCfbd = async (forceRefresh = false): Promise<UserInf
   }
 };
 
-export const getGamesFromCfbd = async (params: {
+const requestCfbd = async <T>(
+  action: string,
+  params: Record<string, unknown>,
+  send: () => Promise<{ data: T | undefined; error: unknown; response: Response }>
+): Promise<T> => {
+  await ensureBaseUrl();
+  try {
+    const { data, error, response } = await send();
+    if (data === undefined) {
+      throw new Error(`CFBD answered ${response.status}`, { cause: JSON.stringify(error) });
+    }
+    return data;
+  } catch (error) {
+    const errorObj = error instanceof Error ? error : new Error(String(error));
+    await logError(errorObj, { action, params });
+    throw errorObj;
+  }
+};
+
+export const getGamesFromCfbd = (params: {
   year?: number;
   week?: number;
   seasonType?: string;
   team?: string;
   conference?: string;
   id?: number;
-}): Promise<Game[]> => {
-  await ensureBaseUrl();
-  try {
+}): Promise<Game[]> =>
+  requestCfbd('get-games-from-cfbd', params, async () => {
     const result = await getGames({
       query: {
         year: params.year,
@@ -206,88 +224,53 @@ export const getGamesFromCfbd = async (params: {
         gameId: params.id,
       },
     });
-
     void getUserInfoFromCfbd();
-    return result.data ?? [];
-  } catch (error) {
-    const errorObj =
-      error instanceof Error ? error : new Error(`Failed to fetch games: ${String(error)}`);
-    await logError(errorObj, {
-      action: 'get-games-from-cfbd',
-      params,
-    });
-    throw errorObj;
-  }
-};
+    return result;
+  });
 
-export const getScoreboardFromCfbd = async (conference: string): Promise<ScoreboardGame[]> => {
-  await ensureBaseUrl();
-  try {
-    const result = await getScoreboard({
-      query: {
-        conference,
-      },
-    });
-    return result.data ?? [];
-  } catch (error) {
-    const errorObj =
-      error instanceof Error ? error : new Error(`Failed to fetch scoreboard: ${String(error)}`);
-    await logError(errorObj, {
-      action: 'get-scoreboard-from-cfbd',
-      conference,
-    });
-    throw errorObj;
-  }
-};
+export const getScoreboardFromCfbd = (conference: string): Promise<ScoreboardGame[]> =>
+  requestCfbd('get-scoreboard-from-cfbd', { conference }, () =>
+    getScoreboard({ query: { conference } })
+  );
 
-export const getTeamsFromCfbd = async (params?: {
-  conference?: string;
-  classification?: string;
-}): Promise<Team[]> => {
-  await ensureBaseUrl();
-  try {
+export const getTeamsFromCfbd = (
+  params: {
+    conference?: string;
+    classification?: string;
+  } = {}
+): Promise<Team[]> =>
+  requestCfbd('get-teams-from-cfbd', params, async () => {
     const result = await getTeams({
       query: {
-        conference: params?.conference,
-        classification: params?.classification,
+        conference: params.conference,
+        classification: params.classification,
       },
     });
-
     void getUserInfoFromCfbd();
-    return result.data ?? [];
-  } catch (error) {
-    const errorObj =
-      error instanceof Error ? error : new Error(`Failed to fetch teams: ${String(error)}`);
-    await logError(errorObj, {
-      action: 'get-teams-from-cfbd',
-      params,
-    });
-    throw errorObj;
-  }
-};
+    return result;
+  });
 
-export const getLinesFromCfbd = async (params: {
+export const getLinesFromCfbd = (params: {
   year?: number;
   week?: number;
   seasonType?: string;
   team?: string;
   conference?: string;
-}): Promise<BettingGame[]> => {
-  await ensureBaseUrl();
-  const result = await getLines({
-    query: {
-      year: params.year,
-      week: params.week,
-      seasonType: params.seasonType as BettingGame['seasonType'] | undefined,
-      home: params.team,
-      away: params.team,
-      conference: params.conference,
-    },
+}): Promise<BettingGame[]> =>
+  requestCfbd('get-lines-from-cfbd', params, async () => {
+    const result = await getLines({
+      query: {
+        year: params.year,
+        week: params.week,
+        seasonType: params.seasonType as BettingGame['seasonType'] | undefined,
+        home: params.team,
+        away: params.team,
+        conference: params.conference,
+      },
+    });
+    void getUserInfoFromCfbd();
+    return result;
   });
-
-  void getUserInfoFromCfbd();
-  return result.data ?? [];
-};
 
 export interface CfbdVenue {
   id: number;
@@ -297,166 +280,49 @@ export interface CfbdVenue {
   timezone: string | null;
 }
 
-export const getVenuesFromCfbd = async (): Promise<CfbdVenue[]> => {
-  await ensureBaseUrl();
-  const result = await getVenues();
-  return (result.data ?? []) as CfbdVenue[];
-};
+export const getVenuesFromCfbd = async (): Promise<CfbdVenue[]> =>
+  (await requestCfbd('get-venues-from-cfbd', {}, () => getVenues())) as CfbdVenue[];
 
-export const getCalendarFromCfbd = async (year: number): Promise<CalendarWeek[]> => {
-  await ensureBaseUrl();
-  const result = await getCalendar({
-    query: {
-      year,
-    },
-  });
-  return result.data ?? [];
-};
+export const getCalendarFromCfbd = (year: number): Promise<CalendarWeek[]> =>
+  requestCfbd('get-calendar-from-cfbd', { year }, () => getCalendar({ query: { year } }));
 
-export const getRankingsFromCfbd = async (params: {
+export const getRankingsFromCfbd = (params: {
   year: number;
   week?: number;
   seasonType?: string;
-}): Promise<PollWeek[]> => {
-  await ensureBaseUrl();
-  const result = await getRankings({
-    query: {
-      year: params.year,
-      ...(params.week !== undefined && { week: params.week }),
-      ...(params.seasonType && { seasonType: params.seasonType as 'regular' | 'postseason' }),
-    },
+}): Promise<PollWeek[]> =>
+  requestCfbd('get-rankings-from-cfbd', params, async () => {
+    const result = await getRankings({
+      query: {
+        year: params.year,
+        ...(params.week !== undefined && { week: params.week }),
+        ...(params.seasonType && { seasonType: params.seasonType as 'regular' | 'postseason' }),
+      },
+    });
+    void getUserInfoFromCfbd();
+    return result;
   });
-  void getUserInfoFromCfbd();
-  return result.data ?? [];
-};
 
-export const getSpFromCfbd = async (params: { year: number; team?: string }): Promise<TeamSP[]> => {
-  await ensureBaseUrl();
-  try {
+export const getSpFromCfbd = (params: { year: number; team?: string }): Promise<TeamSP[]> =>
+  requestCfbd('get-sp-from-cfbd', params, async () => {
     const result = await getSp({
       query: {
         year: params.year,
         ...(params.team && { team: params.team }),
       },
     });
-
     void getUserInfoFromCfbd();
+    return result;
+  });
 
-    interface ErrorResponse {
-      error: unknown;
-      response?: {
-        status?: number;
-        statusText?: string;
-        data?: unknown;
-      };
-    }
-
-    interface SuccessResponse {
-      data: TeamSP[];
-    }
-
-    if (result && typeof result === 'object' && 'error' in result && result.error) {
-      const errorResult = result as ErrorResponse;
-      const errorMessage = String(errorResult.error);
-      const status = errorResult.response?.status;
-      const statusText = errorResult.response?.statusText;
-      const responseData = errorResult.response?.data;
-
-      await logError(new Error(`SP+ API error: ${errorMessage}`), {
-        action: 'get-sp-from-cfbd',
-        params,
-        error: errorResult.error,
-        status,
-        statusText,
-        responseData,
-      });
-      return [];
-    }
-
-    if (result && typeof result === 'object' && 'data' in result) {
-      const successResult = result as SuccessResponse;
-      if (Array.isArray(successResult.data)) {
-        return successResult.data;
-      }
-    }
-
-    if (Array.isArray(result)) {
-      return result;
-    }
-
-    return [];
-  } catch (error) {
-    await logError(error instanceof Error ? error : new Error(String(error)), {
-      action: 'get-sp-from-cfbd',
-      params,
-    });
-    return [];
-  }
-};
-
-export const getFpiFromCfbd = async (params: {
-  year: number;
-  team?: string;
-}): Promise<TeamFPI[]> => {
-  await ensureBaseUrl();
-  try {
+export const getFpiFromCfbd = (params: { year: number; team?: string }): Promise<TeamFPI[]> =>
+  requestCfbd('get-fpi-from-cfbd', params, async () => {
     const result = await getFpi({
       query: {
         year: params.year,
         ...(params.team && { team: params.team }),
       },
     });
-
     void getUserInfoFromCfbd();
-
-    interface ErrorResponse {
-      error: unknown;
-      response?: {
-        status?: number;
-        statusText?: string;
-        data?: unknown;
-      };
-    }
-
-    interface SuccessResponse {
-      data: TeamFPI[];
-    }
-
-    if (result && typeof result === 'object' && 'error' in result && result.error) {
-      const errorResult = result as ErrorResponse;
-      const errorMessage = String(errorResult.error);
-      const status = errorResult.response?.status;
-      const statusText = errorResult.response?.statusText;
-      const responseData = errorResult.response?.data;
-
-      await logError(new Error(`FPI API error: ${errorMessage}`), {
-        action: 'get-fpi-from-cfbd',
-        params,
-        error: errorResult.error,
-        status,
-        statusText,
-        responseData,
-      });
-      return [];
-    }
-
-    if (result && typeof result === 'object' && 'data' in result) {
-      const successResult = result as SuccessResponse;
-      if (Array.isArray(successResult.data)) {
-        return successResult.data;
-      }
-    }
-
-    if (Array.isArray(result)) {
-      return result;
-    }
-
-    return [];
-  } catch (error) {
-    await logError(error instanceof Error ? error : new Error(String(error)), {
-      action: 'get-fpi-from-cfbd',
-      params,
-    });
-    return [];
-  }
-};
+    return result;
+  });

@@ -1,5 +1,5 @@
 import { getTeamMatcher } from '@/lib/cfb/helpers/team-index';
-import { loadConferenceData, resolveTeamConference } from './context-assembly';
+import { tryLoadConferenceData, resolveTeamConference } from './context-assembly';
 import type { CFBConferenceAbbreviation } from '@/lib/cfb/constants';
 import type { GameLean } from '@/lib/types';
 
@@ -63,7 +63,14 @@ export const resolveOverrides = async (inputs: OverrideInput[]): Promise<Resolve
 
     const conf = homeConf;
     if (!confDataCache.has(conf)) {
-      const data = await loadConferenceData(conf);
+      const data = await tryLoadConferenceData(conf);
+      if (!data) {
+        unresolvable.push({
+          input,
+          reason: `The ${conf.toUpperCase()} games could not be loaded`,
+        });
+        continue;
+      }
       confDataCache.set(conf, data.games);
     }
     const games = confDataCache.get(conf)!;

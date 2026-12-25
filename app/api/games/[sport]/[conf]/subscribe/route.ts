@@ -73,7 +73,9 @@ export const GET = async (
       };
 
       try {
-        const teamsByConference = await getTeams(seasonYear);
+        const teamsByConference: Awaited<ReturnType<typeof getTeams>> = await getTeams(
+          seasonYear
+        ).catch(() => ({}));
         const venueMap = await getVenueMap();
         const teams = extractTeamsFromCfbd(
           teamsByConference[conferenceMeta.cfbdId] ?? [],

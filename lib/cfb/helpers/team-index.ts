@@ -80,7 +80,8 @@ let cachedIndex: TeamIndexEntry[] | null = null;
 export const loadTeamIndex = async (): Promise<TeamIndexEntry[]> => {
   if (cachedIndex) return cachedIndex;
 
-  const cfbdTeams = await getTeamsFromCfbd({ classification: 'fbs' });
+  const cfbdTeams = await getTeamsFromCfbd({ classification: 'fbs' }).catch(() => null);
+  if (!cfbdTeams) return [];
 
   cachedIndex = cfbdTeams.map((t) => {
     const cfbdAlts = (t as unknown as { alternateNames?: string[] }).alternateNames ?? [];
