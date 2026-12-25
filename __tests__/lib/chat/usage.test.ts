@@ -192,6 +192,19 @@ describe('checkAndDeductUsage', () => {
     expect(logError).toHaveBeenCalledTimes(1);
   });
 
+  it('allows the message on the visitor window alone when the address count takes too long', async () => {
+    mockEvalsha.mockReturnValue(new Promise(() => {}));
+
+    const pending = checkAndDeductUsage('visitor', '203.0.113.11', true);
+    await jest.advanceTimersByTimeAsync(5_000);
+
+    expect(await pending).toMatchObject({
+      allowed: true,
+      freeRemaining: FREE_WINDOW_LIMIT - 1,
+      windowResetsIn: 4 * HOUR_MS,
+    });
+  });
+
   it('counts no address when it is given none', async () => {
     const result = await checkAndDeductUsage('visitor', null, true);
 
