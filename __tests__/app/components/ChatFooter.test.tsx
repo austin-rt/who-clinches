@@ -14,7 +14,6 @@ const baseProps = {
   authEmail: '',
   authSending: false,
   authSent: false,
-  devVerifyUrl: null,
   isMaintainer: false,
   usage: null,
   onAuthEmailChange: jest.fn(),
@@ -136,18 +135,5 @@ describe('ChatFooter', () => {
       />
     );
     expect(container.textContent).not.toContain('Remaining Messages');
-  });
-
-  it('shows dev verify link when devVerifyUrl is set and auth sent', () => {
-    render(
-      <ChatFooter
-        {...baseProps}
-        windowResetsAt={Date.now() + 60000}
-        countdown="1m 0s"
-        authSent={true}
-        devVerifyUrl="http://localhost:3000/auth/verify?token=abc"
-      />
-    );
-    expect(screen.getByText('Dev: click to verify')).toBeInTheDocument();
   });
 });

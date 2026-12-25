@@ -71,8 +71,8 @@ const updateSource = async (source: StaticSource, force = false) => {
   return { source, chunks: chunks.length, skipped: false };
 };
 
-export const GET = async () => {
-  if (!isAdminAllowed()) {
+export const GET = async (request: NextRequest) => {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
@@ -97,7 +97,7 @@ export const GET = async () => {
 };
 
 export const POST = async (request: NextRequest) => {
-  if (!isAdminAllowed()) {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 

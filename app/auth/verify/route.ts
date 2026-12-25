@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
 import { verifyMagicLink, claimPendingDonations } from '@/lib/chat/magic-link';
 import { getOrCreateChatIdentity, buildCookieHeader } from '@/lib/chat/identity';
-import { buildAdminCookieHeader } from '@/lib/admin/chat-admin';
+import { startAdminSession } from '@/lib/admin/chat-admin';
 
 export const GET = async (request: NextRequest) => {
   const token = request.nextUrl.searchParams.get('token');
@@ -32,8 +32,7 @@ export const GET = async (request: NextRequest) => {
 
   const credited = await claimPendingDonations(email, chatUser.id);
 
-  const referer = request.headers.get('referer');
-  const redirectUrl = new URL(referer ?? '/', request.url);
+  const redirectUrl = new URL('/', request.url);
   redirectUrl.searchParams.set('auth', 'success');
   if (credited > 0) {
     redirectUrl.searchParams.set('credited', String(credited));
@@ -46,7 +45,7 @@ export const GET = async (request: NextRequest) => {
 
   const adminEmail = process.env.RESEND_ADMIN_EMAIL ?? 'whoclinches@austinrt.com';
   if (email.toLowerCase() === adminEmail.toLowerCase()) {
-    response.headers.append('Set-Cookie', buildAdminCookieHeader());
+    response.headers.append('Set-Cookie', await startAdminSession());
   }
 
   return response;

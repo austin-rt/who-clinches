@@ -12,7 +12,6 @@ export const useChatAuth = () => {
   const [authEmail, setAuthEmail] = useState('');
   const [authSending, setAuthSending] = useState(false);
   const [authSent, setAuthSent] = useState(false);
-  const [devVerifyUrl, setDevVerifyUrl] = useState<string | null>(null);
   const [authToast, setAuthToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,12 +38,8 @@ export const useChatAuth = () => {
         body: JSON.stringify({ email: authEmail }),
       });
       if (res.ok) {
-        const data = await res.json();
         setAuthSent(true);
         dispatch(setReduxEmail(authEmail.toLowerCase().trim()));
-        if (data.verifyUrl) {
-          setDevVerifyUrl(data.verifyUrl);
-        }
       }
     } catch {
       // ignore
@@ -60,7 +55,6 @@ export const useChatAuth = () => {
     setAuthEmail,
     authSending,
     authSent,
-    devVerifyUrl,
     authToast,
     handleSendMagicLink,
   };

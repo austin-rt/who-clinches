@@ -1,12 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAllowed } from '@/lib/admin/is-admin-allowed';
 import { getCfbdApiStatus, getUserInfoFromCfbd } from '@/lib/cfb/cfbd-rest-client';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export const GET = async () => {
-  if (!isAdminAllowed()) {
+export const GET = async (request: NextRequest) => {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 

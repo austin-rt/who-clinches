@@ -11,8 +11,8 @@ import { redis } from '@/lib/redis';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export const GET = async () => {
-  if (!isAdminAllowed()) {
+export const GET = async (request: NextRequest) => {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
@@ -37,7 +37,7 @@ const flushRedisIfAvailable = async (): Promise<boolean> => {
 };
 
 export const PATCH = async (request: NextRequest) => {
-  if (!isAdminAllowed()) {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
