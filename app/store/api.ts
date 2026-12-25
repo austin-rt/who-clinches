@@ -33,17 +33,6 @@ const injectedRtkApi = api
         query: () => ({ url: `/cfbd-monitor` }),
         providesTags: ['Monitoring'],
       }),
-      postCfbdAlertHandler: build.mutation<
-        PostCfbdAlertHandlerApiResponse,
-        PostCfbdAlertHandlerApiArg
-      >({
-        query: (queryArg) => ({
-          url: `/cfbd-alert-handler`,
-          method: 'POST',
-          body: queryArg.cfbdAlertRequest,
-        }),
-        invalidatesTags: ['Monitoring'],
-      }),
       getRankings: build.query<GetRankingsApiResponse, GetRankingsApiArg>({
         query: (queryArg) => ({
           url: `/stats/rankings`,
@@ -92,11 +81,6 @@ export type GetSeasonStatusApiResponse = /** status 200 Successful response */ S
 export type GetSeasonStatusApiArg = void;
 export type GetCfbdMonitorApiResponse = /** status 200 Successful response */ CfbdMonitorResponse;
 export type GetCfbdMonitorApiArg = void;
-export type PostCfbdAlertHandlerApiResponse =
-  /** status 200 Successful response */ CfbdAlertResponse;
-export type PostCfbdAlertHandlerApiArg = {
-  cfbdAlertRequest: CfbdAlertRequest;
-};
 export type GetRankingsApiResponse = /** status 200 Successful response */ RankingsResponse;
 export type GetRankingsApiArg = {
   /** Season year */
@@ -294,19 +278,6 @@ export type CfbdMonitorResponse = {
   isLow: boolean;
   timestamp: string;
   error?: string | null;
-};
-export type CfbdAlertResponse = {
-  success: boolean;
-  method?: string | null;
-  emailId?: string | null;
-  error?: string | null;
-};
-export type CfbdAlertRequest = {
-  remainingCalls: number;
-  patronLevel: number;
-  threshold: number;
-  message?: string | null;
-  timestamp?: string | null;
 };
 export type PollRank = {
   rank?: number;

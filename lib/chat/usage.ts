@@ -1,6 +1,6 @@
 import { db } from '@/lib/db/client';
 
-const FREE_WINDOW_LIMIT = 8;
+export const FREE_WINDOW_LIMIT = 8;
 const FREE_WINDOW_MS = 4 * 60 * 60 * 1000;
 
 export interface UsageResult {
