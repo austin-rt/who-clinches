@@ -83,6 +83,15 @@ describe('middleware', () => {
     expect(response.status).toBe(200);
   });
 
+  it('answers /api/admin from the site itself on preview without counting it', async () => {
+    process.env.VERCEL_ENV = 'preview';
+
+    const response = await middleware(makeRequest('/api/admin/config', sameOrigin));
+
+    expect(response.status).toBe(200);
+    expect(mockLimit).not.toHaveBeenCalled();
+  });
+
   it('answers 403 to /api/admin from another origin on preview', async () => {
     process.env.VERCEL_ENV = 'preview';
 

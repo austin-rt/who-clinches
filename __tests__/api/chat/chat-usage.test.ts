@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/chat/route';
+import { FREE_WINDOW_LIMIT } from '@/lib/chat/usage';
 
 const mockUpsert = jest.fn();
 const mockUpdate = jest.fn();
@@ -47,7 +48,7 @@ describe('POST /api/chat with the free messages used up', () => {
     };
     mockUpsert.mockResolvedValue({
       id: 'user-1',
-      freeUsedInWindow: 8,
+      freeUsedInWindow: FREE_WINDOW_LIMIT,
       windowExpiresAt: new Date(Date.now() + 60 * 60_000),
       purchasedCredits: 0,
     });

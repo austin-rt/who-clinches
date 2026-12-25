@@ -21,7 +21,7 @@ const TIER_THRESHOLD_PERCENTAGES: Record<number, number> = {
   3: 0.025, // 2.5% for Tier 3
 };
 
-const getAlertThreshold = (patronLevel: number): number => {
+export const getAlertThreshold = (patronLevel: number): number => {
   const tierLimit = TIER_LIMITS[patronLevel] ?? TIER_LIMITS[0];
   const percentage = TIER_THRESHOLD_PERCENTAGES[patronLevel] ?? TIER_THRESHOLD_PERCENTAGES[0];
   return Math.floor(tierLimit * percentage);

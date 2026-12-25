@@ -1,8 +1,9 @@
 import type { UserInfo } from 'cfbd';
+import { getAlertThreshold } from '@/lib/cfb/helpers/email-alerts';
 
 jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
 
-const FREE_TIER_THRESHOLD = 100;
+const FREE_TIER_THRESHOLD = getAlertThreshold(0);
 
 const freeTier = (remainingCalls: number): UserInfo => ({ patronLevel: 0, remainingCalls });
 
@@ -32,7 +33,9 @@ describe('sendLowCallsAlert', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [url, init] = mockFetch.mock.calls[0];
     expect(url).toBe('https://api.resend.com/emails');
-    expect(JSON.parse(init.body).subject).toBe('[CFBD API] Low Remaining Calls: 99');
+    expect(JSON.parse(init.body).subject).toBe(
+      `[CFBD API] Low Remaining Calls: ${FREE_TIER_THRESHOLD - 1}`
+    );
   });
 
   it('sends nothing at the threshold', async () => {
