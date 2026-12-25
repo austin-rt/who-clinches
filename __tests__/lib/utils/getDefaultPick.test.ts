@@ -179,6 +179,18 @@ describe('isPickAtDefault', () => {
     });
     expect(isPickAtDefault(game, { homeScore: 31, awayScore: 20 })).toBe(false);
   });
+
+  it.each([
+    ["the visitor's own pick", { homeScore: 28, awayScore: 27 }, false],
+    ['the default pick', { homeScore: 28, awayScore: 27, isDefault: true }, true],
+  ])('tells %s on a game that ended level', (_label, pick, expected) => {
+    const game = makeGame({
+      completed: true,
+      home: { teamId: HOME_ID, score: 27 } as GameLean['home'],
+      away: { teamId: AWAY_ID, score: 27 } as GameLean['away'],
+    });
+    expect(isPickAtDefault(game, pick)).toBe(expected);
+  });
 });
 
 describe('default picks always produce a winner', () => {
