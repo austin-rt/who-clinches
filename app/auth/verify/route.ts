@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db/client';
-import { verifyMagicLink, claimPendingDonations } from '@/lib/chat/magic-link';
+import { verifyMagicLink, claimPendingDonations, getSiteUrl } from '@/lib/chat/magic-link';
 import { getOrCreateChatIdentity, buildCookieHeader } from '@/lib/chat/identity';
 import { startAdminSession } from '@/lib/admin/chat-admin';
 
 export const GET = async (request: NextRequest) => {
   const token = request.nextUrl.searchParams.get('token');
   if (!token) {
-    return NextResponse.redirect(new URL('/?auth=invalid', request.url));
+    return NextResponse.redirect(new URL('/?auth=invalid', getSiteUrl()));
   }
 
   const email = await verifyMagicLink(token);
   if (!email) {
-    return NextResponse.redirect(new URL('/?auth=expired', request.url));
+    return NextResponse.redirect(new URL('/?auth=expired', getSiteUrl()));
   }
 
   const { chatUserId, setCookie } = getOrCreateChatIdentity(request);
@@ -32,7 +32,7 @@ export const GET = async (request: NextRequest) => {
 
   const credited = await claimPendingDonations(email, chatUser.id);
 
-  const redirectUrl = new URL('/', request.url);
+  const redirectUrl = new URL('/', getSiteUrl());
   redirectUrl.searchParams.set('auth', 'success');
   if (credited > 0) {
     redirectUrl.searchParams.set('credited', String(credited));

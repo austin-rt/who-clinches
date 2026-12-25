@@ -11,6 +11,8 @@ const SITE_URLS = {
   local: 'http://localhost:3000',
 };
 
+export const getSiteUrl = (): string => SITE_URLS[getEnvironmentLabel()];
+
 export const createMagicLink = async (email: string): Promise<string> => {
   const token = crypto.randomUUID();
   await db.magicLink.create({
@@ -33,10 +35,9 @@ export const verifyMagicLink = async (token: string): Promise<string | null> => 
 };
 
 export const sendMagicLinkEmail = async (email: string, token: string): Promise<void> => {
-  const environment = getEnvironmentLabel();
-  const verifyUrl = `${SITE_URLS[environment]}/auth/verify?token=${token}`;
+  const verifyUrl = `${getSiteUrl()}/auth/verify?token=${token}`;
 
-  if (environment === 'local') process.stdout.write(`Sign-in link: ${verifyUrl}\n`);
+  if (getEnvironmentLabel() === 'local') process.stdout.write(`Sign-in link: ${verifyUrl}\n`);
 
   await sendEmail({
     to: email,

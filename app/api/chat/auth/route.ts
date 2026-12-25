@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createMagicLink, sendMagicLinkEmail } from '@/lib/chat/magic-link';
-import { endAdminSession } from '@/lib/admin/chat-admin';
+import { buildAdminClearCookieHeader, endAdminSession } from '@/lib/admin/chat-admin';
+import { logError } from '@/lib/errorLogger';
 import { redis } from '@/lib/redis';
 
 const RATE_LIMIT_WINDOW_S = 120;
@@ -17,9 +18,19 @@ const checkEmailRateLimit = async (email: string): Promise<boolean> => {
 export const DELETE = async (request: NextRequest) => {
   const secure = process.env.VERCEL_ENV ? '; Secure' : '';
   const clearIdentity = `cid=; HttpOnly; SameSite=Lax; Path=/api/chat; Max-Age=0${secure}`;
-  const response = NextResponse.json({ signedOut: true });
+  let sessionEnded = true;
+  try {
+    await endAdminSession(request.cookies);
+  } catch (error) {
+    sessionEnded = false;
+    await logError(error, { action: 'admin-sign-out' });
+  }
+  const response = NextResponse.json(
+    { signedOut: sessionEnded },
+    { status: sessionEnded ? 200 : 500 }
+  );
   response.headers.append('Set-Cookie', clearIdentity);
-  response.headers.append('Set-Cookie', await endAdminSession(request.cookies));
+  response.headers.append('Set-Cookie', buildAdminClearCookieHeader());
   return response;
 };
 

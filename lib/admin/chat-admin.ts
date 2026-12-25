@@ -30,8 +30,9 @@ export const startAdminSession = async (): Promise<string> => {
   return buildCookieHeader(token, MAX_AGE_S);
 };
 
-export const endAdminSession = async (cookies: CookieReader): Promise<string> => {
+export const buildAdminClearCookieHeader = (): string => buildCookieHeader('', 0);
+
+export const endAdminSession = async (cookies: CookieReader): Promise<void> => {
   const token = cookies.get(COOKIE_NAME)?.value;
   if (token) await db.adminSession.deleteMany({ where: { tokenHash: hashToken(token) } });
-  return buildCookieHeader('', 0);
 };

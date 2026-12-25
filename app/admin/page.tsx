@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
 import { cn } from '@/lib/utils';
 import { Button } from '@/app/components/Button';
@@ -53,6 +54,7 @@ interface CfbdStatus {
 }
 
 export default function AdminPage() {
+  const router = useRouter();
   const [config, setConfig] = useState<RuntimeConfig | null>(null);
   const [cfbdStatus, setCfbdStatus] = useState<CfbdStatus | null>(null);
   const [knowledgeStatus, setKnowledgeStatus] = useState<KnowledgeStatus | null>(null);
@@ -128,11 +130,15 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ keys }),
       });
+      if (res.status === 404) {
+        router.refresh();
+        return;
+      }
       const data = await res.json();
       showMessage(`Deleted ${data.deletedCount} keys`);
       void fetchRedisKeys();
     },
-    [showMessage, fetchRedisKeys]
+    [router, showMessage, fetchRedisKeys]
   );
 
   useEffect(() => {
@@ -155,6 +161,10 @@ export default function AdminPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
+    if (res.status === 404) {
+      router.refresh();
+      return;
+    }
     const data = await res.json();
     setConfig(data);
     if (data.cascadeEffects?.length) {

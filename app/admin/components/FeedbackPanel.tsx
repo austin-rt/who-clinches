@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/app/components/Button';
 import { shortDateTime } from '@/lib/format-time';
@@ -17,17 +18,22 @@ interface FeedbackRow {
 }
 
 export default function FeedbackPanel() {
+  const router = useRouter();
   const [feedbackItems, setFeedbackItems] = useState<FeedbackRow[]>([]);
 
   const fetchFeedback = useCallback(async () => {
     try {
       const res = await fetch('/api/admin/feedback');
+      if (res.status === 404) {
+        router.refresh();
+        return;
+      }
       const data = await res.json();
       if (data.feedback) setFeedbackItems(data.feedback);
     } catch {
       /* feedback not available */
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     fetch('/api/admin/feedback')

@@ -56,6 +56,7 @@ jest.mock('@/lib/redis', () => ({
     setex: () => Promise.resolve('OK'),
   },
 }));
+jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
 jest.mock('@/lib/email', () => ({ sendEmail: (...args: unknown[]) => mockSendEmail(...args) }));
 
 const askForLink = (email: string) =>
@@ -66,8 +67,16 @@ const askForLink = (email: string) =>
     })
   );
 
-const openLink = (token: string, headers = {}) =>
-  GET(new NextRequest(`https://example.com/auth/verify?token=${token}`, { headers }));
+const openLink = (token: string) =>
+  GET(new NextRequest(`https://example.com/auth/verify?token=${token}`));
+
+const signOut = () =>
+  DELETE(
+    new NextRequest('https://example.com/api/chat/auth', {
+      method: 'DELETE',
+      headers: { cookie: 'cadm=token' },
+    })
+  );
 
 describe('signing in by email', () => {
   const originalEnv = process.env;
@@ -123,11 +132,16 @@ describe('signing in by email', () => {
     expect((await askForLink('fan@example.com')).status).toBe(500);
   });
 
-  it('opens the home page, whatever page the link was opened from', async () => {
+  it.each([
+    ['https://preview.whoclinches.com/auth/verify', { referer: 'https://mail.example.org/in' }],
+    ['http://0.0.0.0:3000/auth/verify', {}],
+  ])('opens the home page of the site after a link opened at %s', async (address, headers) => {
     await askForLink('fan@example.com');
-    const response = await openLink(mockLinks[0].token, { referer: 'https://mail.example.org/in' });
+    const response = await GET(
+      new NextRequest(`${address}?token=${mockLinks[0].token}`, { headers })
+    );
 
-    expect(response.headers.get('location')).toBe('https://example.com/?auth=success');
+    expect(response.headers.get('location')).toBe('https://preview.whoclinches.com/?auth=success');
   });
 
   it('refuses a link opened a second time', async () => {
@@ -155,13 +169,20 @@ describe('signing in by email', () => {
   });
 
   it('ends the admin session on sign-out', async () => {
-    await DELETE(
-      new NextRequest('https://example.com/api/chat/auth', {
-        method: 'DELETE',
-        headers: { cookie: 'cadm=token' },
-      })
-    );
+    await signOut();
 
     expect(mockDeleteSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears both cookies and answers with an error when the session cannot be removed', async () => {
+    mockDeleteSession.mockRejectedValueOnce(new Error('database down'));
+
+    const response = await signOut();
+
+    expect(response.status).toBe(500);
+    expect(response.headers.getSetCookie()).toEqual([
+      expect.stringMatching(/^cid=;.*Max-Age=0/),
+      expect.stringMatching(/^cadm=;.*Max-Age=0/),
+    ]);
   });
 });
