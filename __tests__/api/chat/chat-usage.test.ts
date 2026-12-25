@@ -1,13 +1,21 @@
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/chat/route';
-import { FREE_WINDOW_LIMIT } from '@/lib/chat/usage';
+import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/usage';
 
 const mockUpsert = jest.fn();
 const mockUpdate = jest.fn();
 const mockStream = jest.fn();
+const mockFindConfig = jest.fn();
+const mockEvalsha = jest.fn();
+const mockGetSeason = jest.fn();
+
+jest.mock('@/lib/cfb/helpers/get-default-season-cfbd', () => ({
+  getDefaultSeasonFromCfbd: () => mockGetSeason(),
+}));
 
 jest.mock('@/lib/db/client', () => ({
   db: {
+    runtimeConfig: { findUnique: () => mockFindConfig() },
     chatUser: {
       upsert: (...args: unknown[]) => mockUpsert(...args),
       update: (...args: unknown[]) => mockUpdate(...args),
@@ -15,7 +23,13 @@ jest.mock('@/lib/db/client', () => ({
   },
 }));
 
-jest.mock('@/lib/redis', () => ({ redis: null, fetch: jest.fn() }));
+jest.mock('@/lib/redis', () => ({
+  redis: {
+    get: () => Promise.resolve(null),
+    evalsha: (...args: unknown[]) => mockEvalsha(...args),
+  },
+  fetch: jest.fn(),
+}));
 
 jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
 
@@ -67,5 +81,50 @@ describe('POST /api/chat with the free messages used up', () => {
     expect(response.status).toBe(429);
     expect((await response.json()).error).toBe('window_limit');
     expect(mockStream).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['production', true, '203.0.113.3'],
+    ['preview', false, '203.0.113.4'],
+  ])(
+    'answers with the usage limit to a new visitor in %s with the limit per visitor on: %s',
+    async (environment, chatRateLimitOn, address) => {
+      process.env.VERCEL_ENV = environment;
+      mockFindConfig.mockResolvedValue({ aiChatOn: true, chatRateLimitOn });
+      mockUpsert.mockResolvedValue({
+        id: 'user-2',
+        freeUsedInWindow: 0,
+        windowExpiresAt: null,
+        purchasedCredits: 0,
+      });
+      mockEvalsha.mockResolvedValue([
+        FREE_WINDOW_LIMIT_PER_ADDRESS + 1,
+        FREE_WINDOW_LIMIT_PER_ADDRESS,
+      ]);
+
+      const response = await POST(makeRequest('', address));
+
+      expect(response.status).toBe(429);
+      expect((await response.json()).error).toBe('window_limit');
+    }
+  );
+
+  it('gives the message back when the answer fails before it starts', async () => {
+    mockUpsert.mockResolvedValue({
+      id: 'user-3',
+      freeUsedInWindow: 0,
+      windowExpiresAt: null,
+      purchasedCredits: 0,
+    });
+    mockUpdate.mockResolvedValue({ freeUsedInWindow: 1, purchasedCredits: 0 });
+    mockEvalsha.mockResolvedValue([1, FREE_WINDOW_LIMIT_PER_ADDRESS]);
+    mockGetSeason.mockRejectedValue(new Error('season unavailable'));
+
+    const response = await POST(makeRequest('', '203.0.113.5'));
+
+    expect(response.status).toBe(500);
+    expect(mockUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: { freeUsedInWindow: { decrement: 1 } } })
+    );
   });
 });

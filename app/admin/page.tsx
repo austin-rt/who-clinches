@@ -363,7 +363,7 @@ export default function AdminPage() {
           <Divider />
           <Toggle
             label="Rate Limiting"
-            description="Per-user 8 msg / 4 hr free window + credit system"
+            description="Per-user 8 msg / 4 hr free window. The per-address window stays on"
             checked={config.chatRateLimitOn}
             disabled={!config.aiChatOn}
             disabledReason="Requires AI Chat to be enabled"

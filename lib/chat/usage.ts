@@ -1,7 +1,17 @@
+import { Ratelimit } from '@upstash/ratelimit';
 import { db } from '@/lib/db/client';
+import { logError } from '@/lib/errorLogger';
+import { redis } from '@/lib/redis';
 
 export const FREE_WINDOW_LIMIT = 8;
+export const FREE_WINDOW_LIMIT_PER_ADDRESS = 24;
 const FREE_WINDOW_MS = 4 * 60 * 60 * 1000;
+
+const addressLimit = new Ratelimit({
+  redis,
+  limiter: Ratelimit.fixedWindow(FREE_WINDOW_LIMIT_PER_ADDRESS, `${FREE_WINDOW_MS} ms`),
+  prefix: 'chat-free-messages',
+});
 
 export interface UsageResult {
   allowed: boolean;
@@ -11,7 +21,42 @@ export interface UsageResult {
   windowResetsIn?: number;
 }
 
-export const checkAndDeductUsage = async (anonymousId: string): Promise<UsageResult> => {
+interface UsageWindow {
+  remaining: number;
+  resetsIn: number;
+}
+
+const uncountedAddress = { allowed: true, remaining: FREE_WINDOW_LIMIT_PER_ADDRESS, resetsIn: 0 };
+
+const checkAddress = async (
+  address: string | null,
+  countMessage: boolean
+): Promise<UsageWindow & { allowed: boolean }> => {
+  if (!address || !redis) return uncountedAddress;
+  try {
+    if (!countMessage) {
+      const { remaining, reset } = await addressLimit.getRemaining(address);
+      return { allowed: false, remaining, resetsIn: reset - Date.now() };
+    }
+    const { success, remaining, reset, reason } = await addressLimit.limit(address);
+    if (reason === 'timeout') throw new Error('Redis did not answer in time');
+    return { allowed: success, remaining, resetsIn: reset - Date.now() };
+  } catch (error) {
+    await logError(error, { action: 'chat-address-limit' });
+    return uncountedAddress;
+  }
+};
+
+const getResetsIn = (person: UsageWindow, address: UsageWindow): number => {
+  if (person.remaining === address.remaining) return Math.max(person.resetsIn, address.resetsIn);
+  return person.remaining < address.remaining ? person.resetsIn : address.resetsIn;
+};
+
+export const checkAndDeductUsage = async (
+  anonymousId: string,
+  address: string | null,
+  personLimitOn: boolean
+): Promise<UsageResult> => {
   const now = new Date();
 
   const user = await db.chatUser.upsert({
@@ -20,38 +65,44 @@ export const checkAndDeductUsage = async (anonymousId: string): Promise<UsageRes
     update: {},
   });
 
-  const windowExpired = !user.windowExpiresAt || user.windowExpiresAt <= now;
+  const currentWindowEnd =
+    user.windowExpiresAt && user.windowExpiresAt > now ? user.windowExpiresAt : null;
+  const windowExpiresAt = currentWindowEnd ?? new Date(now.getTime() + FREE_WINDOW_MS);
+  const resetsIn = windowExpiresAt.getTime() - now.getTime();
+  const personHasRoom =
+    !personLimitOn || !currentWindowEnd || user.freeUsedInWindow < FREE_WINDOW_LIMIT;
 
-  if (windowExpired) {
-    const windowExpiresAt = new Date(now.getTime() + FREE_WINDOW_MS);
+  const addressWindow = await checkAddress(address, personHasRoom);
+
+  if (personHasRoom && addressWindow.allowed) {
+    if (!personLimitOn) {
+      return {
+        allowed: true,
+        source: null,
+        freeRemaining: Math.min(FREE_WINDOW_LIMIT, addressWindow.remaining),
+        creditsRemaining: user.purchasedCredits,
+        windowResetsIn: addressWindow.resetsIn,
+      };
+    }
     const updated = await db.chatUser.update({
       where: { id: user.id },
-      data: { freeUsedInWindow: 1, windowExpiresAt },
+      data: currentWindowEnd
+        ? { freeUsedInWindow: { increment: 1 } }
+        : { freeUsedInWindow: 1, windowExpiresAt },
     });
+    const personWindow = { remaining: FREE_WINDOW_LIMIT - updated.freeUsedInWindow, resetsIn };
     return {
       allowed: true,
       source: 'free',
-      freeRemaining: FREE_WINDOW_LIMIT - 1,
+      freeRemaining: Math.min(personWindow.remaining, addressWindow.remaining),
       creditsRemaining: updated.purchasedCredits,
-      windowResetsIn: FREE_WINDOW_MS,
+      windowResetsIn: getResetsIn(personWindow, addressWindow),
     };
   }
 
-  const windowResetsIn = user.windowExpiresAt!.getTime() - now.getTime();
-
-  if (user.freeUsedInWindow < FREE_WINDOW_LIMIT) {
-    const updated = await db.chatUser.update({
-      where: { id: user.id },
-      data: { freeUsedInWindow: { increment: 1 } },
-    });
-    return {
-      allowed: true,
-      source: 'free',
-      freeRemaining: FREE_WINDOW_LIMIT - updated.freeUsedInWindow,
-      creditsRemaining: updated.purchasedCredits,
-      windowResetsIn,
-    };
-  }
+  const windowResetsIn = personHasRoom
+    ? addressWindow.resetsIn
+    : getResetsIn({ remaining: 0, resetsIn }, addressWindow);
 
   if (user.purchasedCredits > 0) {
     const updated = await db.chatUser.update({
@@ -72,7 +123,7 @@ export const checkAndDeductUsage = async (anonymousId: string): Promise<UsageRes
     source: null,
     freeRemaining: 0,
     creditsRemaining: 0,
-    windowResetsIn: user.windowExpiresAt!.getTime() - now.getTime(),
+    windowResetsIn,
   };
 };
 
