@@ -1,6 +1,6 @@
 import { getAllSeasonGames } from '@/lib/nfl/espn-cached';
 import { executeEspnNflLookup } from '@/lib/nfl/chat/espn-lookup';
-import { fetch as redisFetch } from '@/lib/redis';
+import { fetch as redisFetch, persistRedisKey } from '@/lib/redis';
 
 jest.mock('@/lib/cfb/helpers/fixture-year', () => ({
   isFixtureDataSource: () => false,
@@ -58,6 +58,10 @@ describe('NFL games by season', () => {
     mockEspn(espnAnswer);
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   afterAll(() => {
     globalThis.fetch = originalFetch;
   });
@@ -92,5 +96,21 @@ describe('NFL games by season', () => {
     await executeEspnNflLookup('/scoreboard', { season: String(PAST_SEASON) });
 
     expect(stored.size).toBe(0);
+  });
+
+  it("does not store the chat's scoreboard for a season still being played in January", async () => {
+    jest.useFakeTimers({ now: new Date(`${ESPN_CURRENT_SEASON + 1}-01-05T12:00:00Z`) });
+
+    await executeEspnNflLookup('/scoreboard', { season: String(ESPN_CURRENT_SEASON), week: '18' });
+
+    expect(stored.size).toBe(0);
+  });
+
+  it("stores the chat's scoreboard for good once the season is over", async () => {
+    jest.useFakeTimers({ now: new Date(`${ESPN_CURRENT_SEASON + 1}-03-01T12:00:00Z`) });
+
+    await executeEspnNflLookup('/scoreboard', { season: String(ESPN_CURRENT_SEASON), week: '18' });
+
+    expect(persistRedisKey).toHaveBeenCalledWith([...stored.keys()][0]);
   });
 });

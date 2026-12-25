@@ -1,4 +1,5 @@
 import { fetch as redisFetch, persistRedisKey, redis } from '@/lib/redis';
+import { isCurrentSeason } from '@/lib/nfl/espn-cached';
 import { requireSeason } from '@/lib/nfl/espn-client';
 import type { EspnScoreboardGenerated } from '@/lib/espn/nfl/espn-scoreboard-generated';
 import { BLOCKED_PATHS, SKIP_CACHE_PATHS } from './espn-api-catalog';
@@ -23,7 +24,7 @@ const isHistoricalSeason = (params: Record<string, string>): boolean => {
   if (!year) return false;
   const requested = parseInt(year, 10);
   if (isNaN(requested)) return false;
-  return requested < new Date().getFullYear();
+  return requested < new Date().getFullYear() && !isCurrentSeason(requested);
 };
 
 interface EspnRosterAthlete {
