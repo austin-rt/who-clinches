@@ -269,7 +269,7 @@ const NflPage = () => {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-4 empty:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 empty:hidden">
           <ViewModeButton />
           {completedWeeks.length > 0 && <HideCompletedButton />}
           <ResetButton
