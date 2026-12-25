@@ -1,6 +1,7 @@
 import { fetch as redisFetch, persistRedisKey, redis } from '@/lib/redis';
 import { isCurrentSeason } from '@/lib/nfl/espn-cached';
 import { requireSeason } from '@/lib/nfl/espn-client';
+import { getDefaultNflSeason } from '@/lib/nfl/helpers/get-default-season-nfl';
 import type { EspnScoreboardGenerated } from '@/lib/espn/nfl/espn-scoreboard-generated';
 import { BLOCKED_PATHS, SKIP_CACHE_PATHS } from './espn-api-catalog';
 import { createHash } from 'crypto';
@@ -19,10 +20,15 @@ const trackUsage = (path: string) => {
   if (redis) void redis.zincrby(USAGE_KEY, 1, path).catch(() => {});
 };
 
+const withYearAsSeason = ({ year, ...params }: Record<string, string>): Record<string, string> =>
+  year && !params.season ? { ...params, season: year } : params;
+
+const isScoreboardWithoutWeek = (path: string, params: Record<string, string>): boolean =>
+  path === '/scoreboard' && !params.week;
+
 const isHistoricalSeason = (params: Record<string, string>): boolean => {
-  const year = params.season || params.year;
-  if (!year) return false;
-  const requested = parseInt(year, 10);
+  if (!params.season) return false;
+  const requested = parseInt(params.season, 10);
   if (isNaN(requested)) return false;
   return requested < new Date().getFullYear() && !isCurrentSeason(requested);
 };
@@ -93,14 +99,14 @@ const truncateResponse = (data: unknown, path = ''): string => {
   return `${json.slice(0, MAX_RESPONSE_CHARS)}\n\n[Truncated — response too large]`;
 };
 
-const buildUrl = (
+const buildUrl = async (
   endpoint: string,
   params: Record<string, string>
-): { url: string; path: string } => {
+): Promise<{ url: string; path: string }> => {
   const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
 
   if (path === '/statistics') {
-    const season = params.season || String(new Date().getFullYear());
+    const season = params.season || String(await getDefaultNflSeason());
     const teamId = params.teamId || params.team_id || '';
     const coreUrl = `${ESPN_CORE_BASE}/seasons/${season}/types/2/teams/${teamId}/statistics`;
     return { url: coreUrl, path };
@@ -113,7 +119,8 @@ const buildUrl = (
       value !== null &&
       value !== '' &&
       key !== 'teamId' &&
-      key !== 'team_id'
+      key !== 'team_id' &&
+      !(key === 'season' && isScoreboardWithoutWeek(path, params))
     ) {
       const espnKey = path === '/scoreboard' && key === 'season' ? 'dates' : key;
       url.searchParams.set(espnKey, value);
@@ -124,9 +131,10 @@ const buildUrl = (
 
 export const executeEspnNflLookup = async (
   endpoint: string,
-  params: Record<string, string>
+  requestedParams: Record<string, string>
 ): Promise<string> => {
-  const { url, path } = buildUrl(endpoint, params);
+  const params = withYearAsSeason(requestedParams);
+  const { url, path } = await buildUrl(endpoint, params);
 
   if (BLOCKED_PATHS.has(path)) {
     return `Endpoint "${path}" is not available.`;
@@ -135,7 +143,7 @@ export const executeEspnNflLookup = async (
   const paramHash = createHash('sha256').update(url).digest('hex').slice(0, 12);
   const cacheKey = `${CACHE_PREFIX}:${path.slice(1).replace(/\//g, ':')}:${paramHash}`;
 
-  const historical = isHistoricalSeason(params);
+  const historical = !isScoreboardWithoutWeek(path, params) && isHistoricalSeason(params);
 
   const fetchFromEspn = async () => {
     const response = await globalThis.fetch(url);

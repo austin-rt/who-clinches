@@ -23,6 +23,8 @@ const mockRedisFetch = redisFetch as jest.MockedFunction<typeof redisFetch>;
 const originalFetch = globalThis.fetch;
 
 const espnAnswer = (url: URL) => {
+  const statisticsSeason = url.pathname.match(/\/seasons\/(\d+)\/.*\/statistics$/)?.[1];
+  if (statisticsSeason) return { events: [{ season: { year: Number(statisticsSeason) } }] };
   const isSchedule = url.pathname.endsWith('/schedule');
   const requested = url.searchParams.get(isSchedule ? 'season' : 'dates');
   const year = requested ? Number(requested) : ESPN_CURRENT_SEASON;
@@ -30,6 +32,7 @@ const espnAnswer = (url: URL) => {
   const isWholeCalendarYear = !isSchedule && requested !== null && week === null;
   const years = isWholeCalendarYear ? [year - 1, year] : [year];
   return {
+    season: { year: ESPN_CURRENT_SEASON },
     events: years.map((eventYear) => ({
       id: `${eventYear}-${week}`,
       season: { year: eventYear, type: 2 },
@@ -82,26 +85,46 @@ describe('NFL games by season', () => {
   });
 
   it.each([
-    ['/scoreboard', { season: String(PAST_SEASON), week: '1' }],
-    ['/teams/12/schedule', { season: String(PAST_SEASON) }],
-  ])("gives the chat's %s lookup the season it asks for", async (endpoint, params) => {
+    ['/scoreboard', { season: String(PAST_SEASON), week: '1' }, PAST_SEASON],
+    ['/scoreboard', { year: String(PAST_SEASON), week: '1' }, PAST_SEASON],
+    ['/scoreboard', { season: String(ESPN_CURRENT_SEASON) }, ESPN_CURRENT_SEASON],
+    ['/teams/12/schedule', { season: String(PAST_SEASON) }, PAST_SEASON],
+  ])("gives the chat's %s lookup with %j season %i", async (endpoint, params, season) => {
     const answer = JSON.parse(
       await executeEspnNflLookup(endpoint, params as Record<string, string>)
     ) as ReturnType<typeof espnAnswer>;
 
-    expect(answer.events[0].season.year).toBe(PAST_SEASON);
+    expect(answer.events[0].season.year).toBe(season);
   });
 
-  it("stores nothing when the chat's scoreboard lookup gets games from another season", async () => {
-    await executeEspnNflLookup('/scoreboard', { season: String(PAST_SEASON) });
+  it("gives the chat's statistics lookup the season being played in January", async () => {
+    jest.useFakeTimers({ now: new Date(`${ESPN_CURRENT_SEASON + 1}-01-05T12:00:00Z`) });
 
-    expect(stored.size).toBe(0);
+    const answer = JSON.parse(
+      await executeEspnNflLookup('/statistics', { teamId: '12' })
+    ) as ReturnType<typeof espnAnswer>;
+
+    expect(answer.events[0].season.year).toBe(ESPN_CURRENT_SEASON);
+  });
+
+  it("refuses the chat's scoreboard lookup when ESPN answers with another season", async () => {
+    const answer = await executeEspnNflLookup('/scoreboard', { season: String(PAST_SEASON) });
+
+    expect(answer).toContain(`returned season ${ESPN_CURRENT_SEASON} for ${PAST_SEASON}`);
   });
 
   it("does not store the chat's scoreboard for a season still being played in January", async () => {
     jest.useFakeTimers({ now: new Date(`${ESPN_CURRENT_SEASON + 1}-01-05T12:00:00Z`) });
 
     await executeEspnNflLookup('/scoreboard', { season: String(ESPN_CURRENT_SEASON), week: '18' });
+
+    expect(stored.size).toBe(0);
+  });
+
+  it("does not store the chat's scoreboard for the week ESPN is in once the season is over", async () => {
+    jest.useFakeTimers({ now: new Date(`${ESPN_CURRENT_SEASON + 1}-03-01T12:00:00Z`) });
+
+    await executeEspnNflLookup('/scoreboard', { season: String(ESPN_CURRENT_SEASON) });
 
     expect(stored.size).toBe(0);
   });
