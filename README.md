@@ -69,7 +69,7 @@ Fill in your API keys:
 | `RESEND_API_KEY`                  | [Resend](https://resend.com/)           | Magic link emails for donor verification and admin alerts.                                  |
 | `RESEND_ADMIN_EMAIL`              | —                                       | Admin notification recipient (default: `whoclinches@austinrt.com`).                         |
 | `BMC_WEBHOOK_SECRET`              | —                                       | HMAC verification for Buy Me a Coffee donation webhooks.                                    |
-| `VERCEL_AUTOMATION_BYPASS_SECRET` | —                                       | Preview auth bypass + rate limit bypass for Playwright tests.                               |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | —                                       | Passes Vercel's sign-in on preview for browser testing.                                     |
 | `CFBD_GRAPHQL_QUERIES`            | —                                       | Production only. `true` routes games/teams through CFBD GraphQL. Unset means off.           |
 | `CFBD_GRAPHQL_SUBSCRIPTIONS`      | —                                       | Production only. `true` enables the live score subscription stream. Unset means off.        |
 

@@ -16,8 +16,8 @@ College football tiebreaker simulation app. Read the code for implementation det
 - **CFBD API key rotation**: `CFBD_API_KEY` is comma-separated for rotation **locally only**. Any Vercel deployment (preview and production) uses a single Tier 3 key and never rotates. Preview shares the production key because preview traffic is negligible and Tier 3 is required for GraphQL.
 - **Admin dashboard**: Returns 404 for `/admin*` in production. Dev/preview only.
 - **DaisyUI `.btn` override**: Default button colors are stripped — new button variants must have explicit color classes defined.
-- **Same-origin check**: POST endpoints protected in middleware, not route handlers. Webhook and cron routes are exempt.
-- **Chat credits**: Free-tier usage (4 messages per 4-hour rolling window) tracked per signed cookie, not IP. Credits only drain after free window exhausted.
+- **Same-origin check**: `/api` requests are checked in middleware, not route handlers, in production/preview. A request from outside a browser needs an `Origin` header that matches the host. Webhook and cron routes are exempt.
+- **Chat credits**: Free-tier usage (8 messages per 4-hour rolling window) tracked per signed cookie, not IP. Credits only drain after free window exhausted.
 - **CFBD chat tool**: AI can call any CFBD endpoint except a small denylist. Live-data endpoints skip Redis cache for the current season only.
 - **Season phase in chat**: System prompt includes explicit season phase (preseason/regular/postseason + current week) so the AI doesn't confuse preseason 0-0 standings with mid-season data.
 - **RAG cron dedup**: Monthly cron refreshes static CFBD sources. Hash comparison skips Voyage embedding when data is unchanged.
@@ -50,7 +50,7 @@ Cookie/query-param approaches fail because Vercel redirects server-side before c
 | `UPSTASH_REDIS_REST_TOKEN`        | No                 | Paired with above                                                                                      |
 | `DATABASE_URL`                    | Yes (prod/preview) | Neon pooled PostgreSQL URL for Prisma                                                                  |
 | `DIRECT_URL`                      | Yes (prod/preview) | Neon non-pooled URL for Prisma migrations                                                              |
-| `VERCEL_AUTOMATION_BYPASS_SECRET` | No                 | Preview auth bypass + rate limit bypass                                                                |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | No                 | Passes Vercel's sign-in on preview                                                                     |
 | `VOYAGE_API_KEY`                  | No                 | Voyage AI embeddings for RAG knowledge base                                                            |
 | `CHAT_IDENTITY_SECRET`            | Yes                | HMAC signing key for anonymous chat cookies                                                            |
 | `CRON_SECRET`                     | Yes (prod/preview) | Bearer token for Vercel cron job auth                                                                  |
@@ -71,7 +71,7 @@ Cookie/query-param approaches fail because Vercel redirects server-side before c
 
 - **Vercel timeouts**: 60s (Pro), 10s (Hobby)
 - **CFBD API**: Free: 1,000/month, Tier 2: $1/month, Tier 3+: higher for in-season
-- **Rate limiting**: 60 req/min per IP sliding window in production/preview. Bypass with `VERCEL_AUTOMATION_BYPASS_SECRET`.
+- **Rate limiting**: 60 req/min per IP sliding window on every `/api` request in production/preview, except webhooks, cron and admin.
 - **Redis**: Always-on in production. Toggleable via admin dashboard in dev/preview.
 
 ## External Analytics Gaps

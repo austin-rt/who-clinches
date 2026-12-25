@@ -63,23 +63,18 @@ export const middleware = async (request: NextRequest) => {
     return NextResponse.next();
   }
 
-  const hasBypassToken =
-    request.nextUrl.searchParams.get('x-vercel-protection-bypass') ===
-    process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  const isAdminPage = pathname.startsWith('/admin');
+  const isAdminRoute = pathname.startsWith('/api/admin');
 
-  if (!hasBypassToken) {
-    const originCheck = checkSameOrigin(request);
-    if (originCheck) return originCheck;
+  if ((isAdminPage || isAdminRoute) && vercelEnv === 'production') {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
+  if (isAdminPage) return NextResponse.next();
 
-  if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) {
-    if (vercelEnv === 'production') {
-      return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    }
-    return NextResponse.next();
-  }
+  const originCheck = checkSameOrigin(request);
+  if (originCheck) return originCheck;
 
-  if (hasBypassToken) return NextResponse.next();
+  if (isAdminRoute) return NextResponse.next();
 
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'anonymous';
 
