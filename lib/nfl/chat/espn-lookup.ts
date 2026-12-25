@@ -1,4 +1,6 @@
 import { fetch as redisFetch, persistRedisKey, redis } from '@/lib/redis';
+import { requireSeason } from '@/lib/nfl/espn-client';
+import type { EspnScoreboardGenerated } from '@/lib/espn/nfl/espn-scoreboard-generated';
 import { BLOCKED_PATHS, SKIP_CACHE_PATHS } from './espn-api-catalog';
 import { createHash } from 'crypto';
 
@@ -112,7 +114,8 @@ const buildUrl = (
       key !== 'teamId' &&
       key !== 'team_id'
     ) {
-      url.searchParams.set(key, value);
+      const espnKey = path === '/scoreboard' && key === 'season' ? 'dates' : key;
+      url.searchParams.set(espnKey, value);
     }
   }
   return { url: url.toString(), path };
@@ -138,7 +141,10 @@ export const executeEspnNflLookup = async (
     if (!response.ok) {
       throw new Error(`ESPN API error: ${response.status} ${response.statusText}`);
     }
-    return response.json();
+    const answer: unknown = await response.json();
+    return path === '/scoreboard' && params.season
+      ? requireSeason(answer as EspnScoreboardGenerated, Number(params.season))
+      : answer;
   };
 
   try {

@@ -116,6 +116,17 @@ const GameContent = ({
     );
   }
 
+  if (games.length === 0) {
+    return (
+      <div
+        data-testid="nfl-no-games"
+        className="text-base-content/50 rounded-xl border border-stroke bg-base-200 p-6 text-center text-sm"
+      >
+        No games scheduled yet.
+      </div>
+    );
+  }
+
   if (isTeam) {
     if (view === 'scores') {
       return (
