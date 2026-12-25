@@ -387,8 +387,8 @@ export const POST = async (request: NextRequest) => {
     }
 
     let usageResult: UsageResult | null = null;
-    if (!isMaintainer) {
-      const address = process.env.VERCEL_ENV ? ip : null;
+    const address = process.env.VERCEL_ENV ? ip : null;
+    if (!isMaintainer && (address || personLimitOn)) {
       usageResult = await checkAndDeductUsage(chatUserId, address, personLimitOn);
       if (!usageResult.allowed) {
         const headers: HeadersInit = {};

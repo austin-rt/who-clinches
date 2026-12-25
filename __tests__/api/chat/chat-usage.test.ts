@@ -109,6 +109,17 @@ describe('POST /api/chat with the free messages used up', () => {
     }
   );
 
+  it('counts nothing on a local run with the limit per visitor off', async () => {
+    delete process.env.VERCEL_ENV;
+    mockFindConfig.mockResolvedValue({ aiChatOn: true, chatRateLimitOn: false });
+    mockGetSeason.mockRejectedValue(new Error('season unavailable'));
+
+    await POST(makeRequest('', '203.0.113.6'));
+
+    expect(mockGetSeason).toHaveBeenCalled();
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
   it('gives the message back when the answer fails before it starts', async () => {
     mockUpsert.mockResolvedValue({
       id: 'user-3',
