@@ -53,7 +53,13 @@ export const calculateDefaultScores = (game: GameLean, pickedTeamId: string): Ga
   };
 };
 
+const endedInTie = (game: GameLean): boolean =>
+  game.league === 'nfl' && game.completed && game.home.score === game.away.score;
+
 export const getDefaultPick = (game: GameLean): GamePick => {
+  if (endedInTie(game)) {
+    return { homeScore: game.home.score ?? 0, awayScore: game.away.score ?? 0 };
+  }
   const defaultTeam = getDefaultSelectedTeam(game);
   return calculateDefaultScores(game, defaultTeam);
 };

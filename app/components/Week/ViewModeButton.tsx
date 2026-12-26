@@ -23,6 +23,7 @@ const ViewModeButton = () => {
       </button>
       <button
         type="button"
+        data-testid="view-scores"
         onClick={() => dispatch(setView('scores'))}
         className={`rounded-md px-3 py-1.5 transition-colors ${
           view === 'scores'
