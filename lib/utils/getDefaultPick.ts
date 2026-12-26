@@ -59,7 +59,9 @@ export const getDefaultPick = (game: GameLean): GamePick => {
 };
 
 export const isPickAtDefault = (game: GameLean, pick: GamePick | undefined): boolean => {
-  if (!pick) return true;
+  if (!pick || pick.isDefault) return true;
+  const isLevel = game.home.score !== null && game.home.score === game.away.score;
+  if (isLevel) return false;
   const defaultPick = getDefaultPick(game);
   return pick.homeScore === defaultPick.homeScore && pick.awayScore === defaultPick.awayScore;
 };

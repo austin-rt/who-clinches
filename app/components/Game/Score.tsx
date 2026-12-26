@@ -27,9 +27,10 @@ const Score = ({ game }: ScoreProps) => {
         : null;
       const defaultScores = actualScores || predictedScores;
       const pickMatchesDefault =
-        defaultScores &&
-        gamePick.awayScore === defaultScores.away &&
-        gamePick.homeScore === defaultScores.home;
+        (actualScores && gamePick.isDefault) ||
+        (defaultScores &&
+          gamePick.awayScore === defaultScores.away &&
+          gamePick.homeScore === defaultScores.home);
       if (!pickMatchesDefault) {
         return { away: gamePick.awayScore, home: gamePick.homeScore };
       }
