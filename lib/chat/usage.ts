@@ -1,10 +1,9 @@
 import { Ratelimit } from '@upstash/ratelimit';
+import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/free-limits';
 import { db } from '@/lib/db/client';
 import { logError } from '@/lib/errorLogger';
 import { redis } from '@/lib/redis';
 
-export const FREE_WINDOW_LIMIT = 8;
-export const FREE_WINDOW_LIMIT_PER_ADDRESS = 24;
 const FREE_WINDOW_MS = 4 * 60 * 60 * 1000;
 const ADDRESS_TIMEOUT_MS = 3000;
 

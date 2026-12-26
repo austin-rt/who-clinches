@@ -1,3 +1,5 @@
+import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
+
 interface ChatFooterProps {
   authToast: string | null;
   providerLimit: boolean;
@@ -196,11 +198,11 @@ const UsageDisplay = ({
         <span>Remaining Messages:</span>
         {usage.creditsRemaining > 0 ? (
           <>
-            <span>{usage.freeRemaining}/8 free</span>
+            <span>{`${usage.freeRemaining}/${FREE_WINDOW_LIMIT}`} free</span>
             <span>{usage.creditsRemaining} donation</span>
           </>
         ) : (
-          <span>{usage.freeRemaining}/8</span>
+          <span>{`${usage.freeRemaining}/${FREE_WINDOW_LIMIT}`}</span>
         )}
         {countdown && <span>— resets in {countdown}</span>}
       </div>

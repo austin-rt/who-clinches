@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
 import { cn } from '@/lib/utils';
 import { Button } from '@/app/components/Button';
 import { Divider, LoadingSpinner } from '@/app/components/Common';
@@ -363,7 +364,7 @@ export default function AdminPage() {
           <Divider />
           <Toggle
             label="Rate Limiting"
-            description="Per-user 8 msg / 4 hr free window. The per-address window stays on"
+            description={`Per-user ${FREE_WINDOW_LIMIT} msg / 4 hr free window. The per-address window stays on`}
             checked={config.chatRateLimitOn}
             disabled={!config.aiChatOn}
             disabledReason="Requires AI Chat to be enabled"
