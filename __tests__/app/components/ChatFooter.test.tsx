@@ -3,6 +3,7 @@
  */
 import { render, screen } from '@testing-library/react';
 import ChatFooter from '@/app/components/Chat/ChatFooter';
+import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
 
 const baseProps = {
   authToast: null,
@@ -98,14 +99,14 @@ describe('ChatFooter', () => {
   });
 
   it('renders usage with both free and donation credits', () => {
-    render(<ChatFooter {...baseProps} usage={{ freeRemaining: 3, creditsRemaining: 5 }} />);
-    expect(screen.getByText('3/8 free')).toBeInTheDocument();
+    render(<ChatFooter {...baseProps} usage={{ freeRemaining: 1, creditsRemaining: 5 }} />);
+    expect(screen.getByText(`1/${FREE_WINDOW_LIMIT} free`)).toBeInTheDocument();
     expect(screen.getByText('5 donation')).toBeInTheDocument();
   });
 
   it('renders usage with free credits only when no donations', () => {
-    render(<ChatFooter {...baseProps} usage={{ freeRemaining: 6, creditsRemaining: 0 }} />);
-    expect(screen.getByText('6/8')).toBeInTheDocument();
+    render(<ChatFooter {...baseProps} usage={{ freeRemaining: 1, creditsRemaining: 0 }} />);
+    expect(screen.getByText(`1/${FREE_WINDOW_LIMIT}`)).toBeInTheDocument();
     expect(screen.queryByText(/donation/)).not.toBeInTheDocument();
   });
 
