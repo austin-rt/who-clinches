@@ -1,8 +1,17 @@
 import { db } from '@/lib/db/client';
 import { sendEmail } from '@/lib/email';
 import { magicLinkHtml } from '@/lib/email-templates';
+import { getEnvironmentLabel } from '@/lib/admin/is-admin-allowed';
 
 const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
+
+const SITE_URLS = {
+  production: 'https://whoclinches.com',
+  preview: 'https://preview.whoclinches.com',
+  local: 'http://localhost:3000',
+};
+
+export const getSiteUrl = (): string => SITE_URLS[getEnvironmentLabel()];
 
 export const createMagicLink = async (email: string): Promise<string> => {
   const token = crypto.randomUUID();
@@ -17,28 +26,18 @@ export const createMagicLink = async (email: string): Promise<string> => {
 };
 
 export const verifyMagicLink = async (token: string): Promise<string | null> => {
-  const link = await db.magicLink.findUnique({ where: { token } });
-  if (!link) return null;
-  if (link.usedAt) return null;
-  if (link.expiresAt < new Date()) return null;
-
-  await db.magicLink.update({
-    where: { id: link.id },
-    data: { usedAt: new Date() },
+  const now = new Date();
+  const [link] = await db.magicLink.updateManyAndReturn({
+    where: { token, usedAt: null, expiresAt: { gte: now } },
+    data: { usedAt: now },
   });
-
-  return link.email;
+  return link?.email ?? null;
 };
 
 export const sendMagicLinkEmail = async (email: string, token: string): Promise<void> => {
-  const getBaseUrl = () => {
-    if (process.env.VERCEL_ENV === 'production') return 'https://whoclinches.com';
-    if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-    return 'http://localhost:3000';
-  };
-  const baseUrl = getBaseUrl();
+  const verifyUrl = `${getSiteUrl()}/auth/verify?token=${token}`;
 
-  const verifyUrl = `${baseUrl}/auth/verify?token=${token}`;
+  if (getEnvironmentLabel() === 'local') process.stdout.write(`Sign-in link: ${verifyUrl}\n`);
 
   await sendEmail({
     to: email,

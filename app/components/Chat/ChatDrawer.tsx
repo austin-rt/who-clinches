@@ -100,7 +100,6 @@ const ChatDrawer = ({
     setAuthEmail,
     authSending,
     authSent,
-    devVerifyUrl,
     authToast,
     handleSendMagicLink,
   } = useChatAuth();
@@ -229,7 +228,6 @@ const ChatDrawer = ({
           authEmail={authEmail}
           authSending={authSending}
           authSent={authSent}
-          devVerifyUrl={devVerifyUrl}
           isMaintainer={isMaintainer}
           usage={usage}
           onAuthEmailChange={setAuthEmail}

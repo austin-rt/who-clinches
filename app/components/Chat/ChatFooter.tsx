@@ -9,7 +9,6 @@ interface ChatFooterProps {
   authEmail: string;
   authSending: boolean;
   authSent: boolean;
-  devVerifyUrl: string | null;
   isMaintainer: boolean;
   usage: { freeRemaining: number; creditsRemaining: number } | null;
   onAuthEmailChange: (email: string) => void;
@@ -47,28 +46,17 @@ const SignInForm = ({
   authEmail,
   authSending,
   authSent,
-  devVerifyUrl,
   onAuthEmailChange,
   onSendMagicLink,
 }: {
   authEmail: string;
   authSending: boolean;
   authSent: boolean;
-  devVerifyUrl: string | null;
   onAuthEmailChange: (email: string) => void;
   onSendMagicLink: () => void;
 }) => {
   if (authSent) {
-    return (
-      <div className="space-y-1 text-center">
-        <p className="text-xs text-success">Check your email for a sign-in link.</p>
-        {devVerifyUrl && (
-          <a href={devVerifyUrl} className="text-xs text-primary underline">
-            Dev: click to verify
-          </a>
-        )}
-      </div>
-    );
+    return <p className="text-center text-xs text-success">Check your email for a sign-in link.</p>;
   }
 
   return (
@@ -104,7 +92,6 @@ const WindowRateLimit = ({
   authEmail,
   authSending,
   authSent,
-  devVerifyUrl,
   onAuthEmailChange,
   onSendMagicLink,
 }: {
@@ -115,7 +102,6 @@ const WindowRateLimit = ({
   authEmail: string;
   authSending: boolean;
   authSent: boolean;
-  devVerifyUrl: string | null;
   onAuthEmailChange: (email: string) => void;
   onSendMagicLink: () => void;
 }) => {
@@ -132,7 +118,6 @@ const WindowRateLimit = ({
             authEmail={authEmail}
             authSending={authSending}
             authSent={authSent}
-            devVerifyUrl={devVerifyUrl}
             onAuthEmailChange={onAuthEmailChange}
             onSendMagicLink={onSendMagicLink}
           />
@@ -233,7 +218,6 @@ const ChatFooter = ({
   authEmail,
   authSending,
   authSent,
-  devVerifyUrl,
   isMaintainer,
   usage,
   onAuthEmailChange,
@@ -250,7 +234,6 @@ const ChatFooter = ({
       authEmail={authEmail}
       authSending={authSending}
       authSent={authSent}
-      devVerifyUrl={devVerifyUrl}
       onAuthEmailChange={onAuthEmailChange}
       onSendMagicLink={onSendMagicLink}
     />

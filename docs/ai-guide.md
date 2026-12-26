@@ -14,7 +14,8 @@ College football tiebreaker simulation app. Read the code for implementation det
 
 - **Score normalization**: Non-SEC overrides are normalized to 1-0 (W/L) before simulation and hashing. Only SEC Rule E uses exact scoring margin.
 - **CFBD API key rotation**: `CFBD_API_KEY` is comma-separated for rotation **locally only**. Any Vercel deployment (preview and production) uses a single Tier 3 key and never rotates. Preview shares the production key because preview traffic is negligible and Tier 3 is required for GraphQL.
-- **Admin dashboard**: Returns 404 for `/admin*` in production. Dev/preview only.
+- **Admin dashboard**: `/admin` and `/api/admin/*` return 404 in production. On preview and locally they return 404 without an admin session. Sign in on the site as `RESEND_ADMIN_EMAIL` to get one. It lasts 30 days in `AdminSession` and ends at sign-out. Each admin route calls `isAdminAllowed` itself.
+- **Sign-in link**: Goes only by email, never in a response. A local run also prints it in the terminal.
 - **DaisyUI `.btn` override**: Default button colors are stripped — new button variants must have explicit color classes defined.
 - **Same-origin check**: `/api` requests are checked in middleware, not route handlers, in production/preview. A request from outside a browser needs an `Origin` header that matches the host. Webhook and cron routes are exempt.
 - **Chat credits**: A free message needs room in two 4-hour windows: one per signed cookie (database) and one per IP address (Redis, deployed environments only). Both numbers are in `lib/chat/free-limits.ts`. Credits drain once either window is used up. The admin "Rate Limiting" switch turns off the per-cookie window only.
@@ -55,7 +56,7 @@ Cookie/query-param approaches fail because Vercel redirects server-side before c
 | `CHAT_IDENTITY_SECRET`            | Yes                | HMAC signing key for anonymous chat cookies                                                            |
 | `CRON_SECRET`                     | Yes (prod/preview) | Bearer token for Vercel cron job auth                                                                  |
 | `RESEND_API_KEY`                  | No                 | Email delivery for magic links and notifications                                                       |
-| `RESEND_ADMIN_EMAIL`              | No                 | Admin notification recipient (default: `whoclinches@austinrt.com`)                                     |
+| `RESEND_ADMIN_EMAIL`              | No                 | Admin sign-in address and notification recipient (default: `whoclinches@austinrt.com`)                 |
 | `BMC_WEBHOOK_SECRET`              | No                 | HMAC verification for Buy Me a Coffee webhooks                                                         |
 | `CFBD_GRAPHQL_QUERIES`            | No                 | Production only. `true` routes games/teams through GraphQL; unset = off                                |
 | `CFBD_GRAPHQL_SUBSCRIPTIONS`      | No                 | Production only. `true` enables the live subscription stream; unset = off                              |

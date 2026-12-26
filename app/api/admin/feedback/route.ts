@@ -1,10 +1,15 @@
 import { NextRequest } from 'next/server';
+import { isAdminAllowed } from '@/lib/admin/is-admin-allowed';
 import { db } from '@/lib/db/client';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export const GET = async () => {
+export const GET = async (request: NextRequest) => {
+  if (!(await isAdminAllowed(request.cookies))) {
+    return Response.json({ error: 'Not found' }, { status: 404 });
+  }
+
   try {
     const feedback = await db.feedback.findMany({
       orderBy: { createdAt: 'desc' },
@@ -17,6 +22,10 @@ export const GET = async () => {
 };
 
 export const PATCH = async (request: NextRequest) => {
+  if (!(await isAdminAllowed(request.cookies))) {
+    return Response.json({ error: 'Not found' }, { status: 404 });
+  }
+
   try {
     const { id, resolved } = await request.json();
     const updated = await db.feedback.update({
@@ -30,6 +39,10 @@ export const PATCH = async (request: NextRequest) => {
 };
 
 export const DELETE = async (request: NextRequest) => {
+  if (!(await isAdminAllowed(request.cookies))) {
+    return Response.json({ error: 'Not found' }, { status: 404 });
+  }
+
   try {
     const { id } = await request.json();
     await db.feedback.delete({ where: { id } });
