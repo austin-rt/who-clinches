@@ -8,15 +8,13 @@ import { IoSendOutline, IoCopyOutline, IoCheckmarkOutline, IoOpenOutline } from 
 import { IconButton } from '../Common';
 import { isValidSport, isValidConference, type SportSlug } from '@/lib/constants';
 import type { SimulateRequestBody, SimulateResponse } from '../../store/api';
-import type { GameLean } from '@/lib/types';
 
 interface ShareButtonProps {
   simulateResponse: SimulateResponse | null;
   overrides: SimulateRequestBody['overrides'];
-  games: GameLean[] | undefined;
 }
 
-const ShareButton = ({ simulateResponse, overrides, games }: ShareButtonProps) => {
+const ShareButton = ({ simulateResponse, overrides }: ShareButtonProps) => {
   const params = useParams();
   const sportParam = params.sport as string;
   const confParam = params.conf as string;
@@ -42,13 +40,6 @@ const ShareButton = ({ simulateResponse, overrides, games }: ShareButtonProps) =
       body: JSON.stringify({
         season,
         overrides,
-        results: {
-          standings: simulateResponse.standings,
-          championship: simulateResponse.championship,
-          tieLogs: simulateResponse.tieLogs,
-          tieFlowGraphs: simulateResponse.tieFlowGraphs,
-          games: games ?? [],
-        },
       }),
     })
       .then((res) => (res.ok ? res.json() : null))
@@ -56,7 +47,7 @@ const ShareButton = ({ simulateResponse, overrides, games }: ShareButtonProps) =
         if (data?.url) setShareUrl(data.url);
       })
       .catch(() => {});
-  }, [simulateResponse, sport, conf, season, overrides, games]);
+  }, [simulateResponse, sport, conf, season, overrides]);
 
   if (!shareUrl || !conf || !season) return null;
 

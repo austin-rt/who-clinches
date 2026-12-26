@@ -143,10 +143,10 @@ Client-side deduplication: the simulate button hashes the input (games + overrid
 ### 3. Sharing
 
 ```
-Simulate → save snapshot (SHA-256 dedup) → shareable URL → load snapshot
+Simulate → send picks → server simulates and saves snapshot (SHA-256 dedup on picks and result) → shareable URL → load snapshot
 ```
 
-Snapshots are stored in `SimulationSnapshot` with a content-addressable hash. Sharing the same scenario twice returns the same URL.
+Snapshots are stored in `SimulationSnapshot` with a content-addressable hash. The same picks with the same result return the same URL. A result that changes, from a new score or a corrected rule, gets a new one.
 
 ## Documentation
 

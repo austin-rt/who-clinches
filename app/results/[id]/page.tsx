@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { db } from '@/lib/db/client';
 import type { Metadata } from 'next';
 import type { SimulateResponse } from '@/app/store/api';
-import type { TeamLean, GameLean } from '@/lib/types';
+import type { GameLean } from '@/lib/types';
 import { ChampionshipMatchup, SimulatedStandings } from '@/app/components/Simulation';
 import { LinkButton } from '@/app/components/LinkButton';
 import { tieFlowGraphsForSnapshot } from '@/lib/cfb/tiebreaker-rules/core/calculateStandings';
@@ -10,7 +10,6 @@ import { tieFlowGraphsForSnapshot } from '@/lib/cfb/tiebreaker-rules/core/calcul
 interface SnapshotPayload {
   input: { overrides: Record<string, { homeScore: number; awayScore: number }> };
   output: SimulateResponse;
-  teams: TeamLean[];
   games: GameLean[];
 }
 

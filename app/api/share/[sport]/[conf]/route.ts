@@ -2,8 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
 import { db } from '@/lib/db/client';
 import type { Prisma } from '@prisma/client';
-import { isValidSport, isValidConference, type SportSlug } from '@/lib/constants';
+import type { CFBConferenceAbbreviation } from '@/lib/cfb/constants';
+import { getConferenceMetadata } from '@/lib/constants';
 import { hashPayload } from '@/lib/api/payload-hash';
+import { loadConferenceGames } from '@/lib/cfb/load-conference-games';
+import { runConferenceSimulation } from '@/lib/cfb/runConferenceSimulation';
+import { toTeamLean } from '@/lib/cfb/helpers/toTeamLean';
+
+interface PickedScore {
+  homeScore: number;
+  awayScore: number;
+}
+
+const isPickedScore = ({ homeScore, awayScore }: PickedScore): boolean =>
+  [homeScore, awayScore].every((score) => Number.isInteger(score) && score >= 0) &&
+  homeScore !== awayScore;
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,76 +26,67 @@ export const POST = async (
   { params }: { params: Promise<{ sport: string; conf: string }> }
 ) => {
   try {
-    const body = await request.json();
-    const { season, overrides = {}, results } = body;
+    const { season, overrides = {} } = await request.json();
 
-    if (!season) {
+    if (!Number.isInteger(season)) {
       return NextResponse.json({ error: 'Season is required' }, { status: 400 });
     }
 
-    if (!results?.standings || !results?.championship) {
-      return NextResponse.json({ error: 'Simulation results are required' }, { status: 400 });
-    }
+    const { sport, conf } = await params;
+    const conferenceMeta = sport === 'cfb' ? getConferenceMetadata(conf) : null;
 
-    const { sport: sportParam, conf: confParam } = await params;
-
-    if (!isValidSport(sportParam)) {
-      return NextResponse.json({ error: `Unsupported sport: ${sportParam}` }, { status: 400 });
-    }
-    const sport = sportParam as SportSlug;
-
-    if (!isValidConference(confParam, sport)) {
-      return NextResponse.json({ error: `Unsupported conference: ${confParam}` }, { status: 400 });
-    }
-
-    const conf = confParam;
-
-    const bodyHash = hashPayload(sport, conf, { season, overrides });
-
-    const origin = request.headers.get('origin') || request.nextUrl.origin;
-
-    const existing = await db.simulationSnapshot.findUnique({ where: { hash: bodyHash } });
-    if (existing) {
+    if (!conferenceMeta) {
       return NextResponse.json(
-        { id: existing.id, url: `${origin}/results/${existing.id}` },
-        { status: 200 }
+        { error: `Unsupported conference: ${conf} for sport: ${sport}` },
+        { status: 400 }
       );
     }
 
-    const displayOverrides: Record<string, { awayScore: string; homeScore: string }> = {};
-    for (const [gameId, pick] of Object.entries(overrides)) {
-      const { homeScore, awayScore } = pick as { homeScore: number; awayScore: number };
-      const homeWon = homeScore > awayScore;
-      const normalized =
-        (homeScore === 1 && awayScore === 0) || (homeScore === 0 && awayScore === 1);
-      displayOverrides[gameId] = normalized
-        ? { awayScore: homeWon ? 'L' : 'W', homeScore: homeWon ? 'W' : 'L' }
-        : { awayScore: String(awayScore), homeScore: String(homeScore) };
+    const { events: games, teams } = await loadConferenceGames(conferenceMeta, season);
+    const picks = Object.fromEntries(
+      games
+        .filter(({ id }) => overrides[id])
+        .map(({ id }): [string, PickedScore] => {
+          const { homeScore, awayScore } = overrides[id];
+          return [id, { homeScore, awayScore }];
+        })
+    );
+
+    if (!Object.values(picks).every(isPickedScore)) {
+      return NextResponse.json(
+        { error: 'Picks must be two different whole scores' },
+        { status: 400 }
+      );
     }
 
-    const id = nanoid(10);
-    await db.simulationSnapshot.create({
-      data: {
-        id,
-        hash: bodyHash,
+    const output = await runConferenceSimulation({
+      games,
+      teams: teams.map(toTeamLean),
+      overrides: picks,
+      conf: conf as CFBConferenceAbbreviation,
+    });
+
+    const hash = hashPayload(sport, conf, { season, picks, output });
+    const { id } = await db.simulationSnapshot.upsert({
+      where: { hash },
+      update: {},
+      create: {
+        id: nanoid(10),
+        hash,
         sport,
         conf,
         season,
         payload: {
-          input: { overrides: displayOverrides },
-          output: {
-            standings: results.standings,
-            championship: results.championship,
-            tieLogs: results.tieLogs,
-            tieFlowGraphs: results.tieFlowGraphs ?? [],
-          },
-          teams: results.teams ?? [],
-          games: results.games ?? [],
+          input: { overrides: picks },
+          output,
+          games,
         } as unknown as Prisma.InputJsonValue,
       },
+      select: { id: true },
     });
 
-    return NextResponse.json({ id, url: `${origin}/results/${id}` }, { status: 201 });
+    const origin = request.headers.get('origin') || request.nextUrl.origin;
+    return NextResponse.json({ id, url: `${origin}/results/${id}` });
   } catch (error) {
     const { logError } = await import('@/lib/errorLogger');
     await logError(error, {
