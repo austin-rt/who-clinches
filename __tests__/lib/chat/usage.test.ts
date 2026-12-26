@@ -24,6 +24,25 @@ const newUser = (id: string, fields: Partial<StoredUser> = {}): StoredUser => ({
   ...fields,
 });
 
+interface TakeMessage {
+  where: {
+    id: string;
+    OR?: unknown[];
+    freeUsedInWindow?: { lt: number };
+    purchasedCredits?: { gt: number };
+  };
+  data: {
+    freeUsedInWindow?: number | { increment: number };
+    purchasedCredits?: { decrement: number };
+    windowExpiresAt?: Date;
+  };
+}
+
+const matches = (user: StoredUser, where: TakeMessage['where']) =>
+  (!where.OR || !user.windowExpiresAt || user.windowExpiresAt <= new Date()) &&
+  user.freeUsedInWindow < (where.freeUsedInWindow?.lt ?? Infinity) &&
+  user.purchasedCredits > (where.purchasedCredits?.gt ?? -Infinity);
+
 const applyChange = (
   current: number,
   change?: number | { increment?: number; decrement?: number }
@@ -41,18 +60,9 @@ jest.mock('@/lib/db/client', () => ({
         mockUsers.set(where.anonymousId, user);
         return Promise.resolve({ ...user });
       },
-      update: ({
-        where,
-        data,
-      }: {
-        where: { id: string };
-        data: {
-          freeUsedInWindow?: number | { increment: number };
-          purchasedCredits?: { decrement: number };
-          windowExpiresAt?: Date;
-        };
-      }) => {
+      updateManyAndReturn: ({ where, data }: TakeMessage) => {
         const user = mockUsers.get(where.id)!;
+        if (!matches(user, where)) return Promise.resolve([]);
         const updated = {
           ...user,
           freeUsedInWindow: applyChange(user.freeUsedInWindow, data.freeUsedInWindow),
@@ -60,7 +70,7 @@ jest.mock('@/lib/db/client', () => ({
           windowExpiresAt: data.windowExpiresAt ?? user.windowExpiresAt,
         };
         mockUsers.set(where.id, updated);
-        return Promise.resolve({ ...updated });
+        return Promise.resolve([{ ...updated }]);
       },
     },
   },
@@ -74,6 +84,12 @@ jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
 
 const HOUR_MS = 3_600_000;
 const NOW = new Date('2026-09-05T17:00:00Z');
+
+const newOpenWindow = (freeUsedInWindow: number, purchasedCredits = 0) => ({
+  freeUsedInWindow,
+  purchasedCredits,
+  windowExpiresAt: new Date(NOW.getTime() + HOUR_MS),
+});
 
 const sendFromNewPeople = async (count: number, address: string) => {
   const results = [];
@@ -148,13 +164,7 @@ describe('checkAndDeductUsage', () => {
 
   it('gives the later reset time when the visitor and the address are both out of messages', async () => {
     await sendFromNewPeople(FREE_WINDOW_LIMIT_PER_ADDRESS, '203.0.113.9');
-    mockUsers.set(
-      'visitor',
-      newUser('visitor', {
-        freeUsedInWindow: FREE_WINDOW_LIMIT,
-        windowExpiresAt: new Date(NOW.getTime() + HOUR_MS),
-      })
-    );
+    mockUsers.set('visitor', newUser('visitor', newOpenWindow(FREE_WINDOW_LIMIT)));
 
     const result = await checkAndDeductUsage('visitor', '203.0.113.9', true);
 
@@ -196,13 +206,41 @@ describe('checkAndDeductUsage', () => {
     mockEvalsha.mockReturnValue(new Promise(() => {}));
 
     const pending = checkAndDeductUsage('visitor', '203.0.113.11', true);
-    await jest.advanceTimersByTimeAsync(5_000);
+    await jest.advanceTimersByTimeAsync(3_000);
 
     expect(await pending).toMatchObject({
       allowed: true,
       freeRemaining: FREE_WINDOW_LIMIT - 1,
       windowResetsIn: 4 * HOUR_MS,
     });
+  });
+
+  it('refuses on the visitor window alone when reading the address count takes too long', async () => {
+    mockEvalsha.mockReturnValue(new Promise(() => {}));
+    mockUsers.set('visitor', newUser('visitor', newOpenWindow(FREE_WINDOW_LIMIT)));
+
+    const pending = checkAndDeductUsage('visitor', '203.0.113.12', true);
+    await jest.advanceTimersByTimeAsync(3_000);
+
+    expect(await pending).toMatchObject({ allowed: false, windowResetsIn: HOUR_MS });
+  });
+
+  it.each([
+    ['the last free message', newOpenWindow(FREE_WINDOW_LIMIT - 1), 1],
+    ['the last credit', newOpenWindow(FREE_WINDOW_LIMIT, 1), 1],
+    ['a new window', {}, 2],
+  ])('counts two messages sent together with %s left', async (_left, fields, allowedCount) => {
+    mockUsers.set('visitor', newUser('visitor', fields));
+
+    const results = await Promise.all([
+      checkAndDeductUsage('visitor', null, true),
+      checkAndDeductUsage('visitor', null, true),
+    ]);
+
+    expect(results.filter((result) => result.allowed)).toHaveLength(allowedCount);
+    expect(results.map((result) => result.freeRemaining).sort()).toEqual(
+      allowedCount === 2 ? [FREE_WINDOW_LIMIT - 2, FREE_WINDOW_LIMIT - 1] : [0, 0]
+    );
   });
 
   it('counts no address when it is given none', async () => {

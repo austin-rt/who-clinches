@@ -4,6 +4,7 @@ import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/usa
 
 const mockUpsert = jest.fn();
 const mockUpdate = jest.fn();
+const mockTake = jest.fn();
 const mockStream = jest.fn();
 const mockFindConfig = jest.fn();
 const mockEvalsha = jest.fn();
@@ -19,6 +20,7 @@ jest.mock('@/lib/db/client', () => ({
     chatUser: {
       upsert: (...args: unknown[]) => mockUpsert(...args),
       update: (...args: unknown[]) => mockUpdate(...args),
+      updateManyAndReturn: () => mockTake(),
     },
   },
 }));
@@ -60,6 +62,7 @@ describe('POST /api/chat with the free messages used up', () => {
       CHAT_IDENTITY_SECRET: 'test-secret',
       VERCEL_AUTOMATION_BYPASS_SECRET: TOKEN,
     };
+    mockTake.mockResolvedValue([]);
     mockUpsert.mockResolvedValue({
       id: 'user-1',
       freeUsedInWindow: FREE_WINDOW_LIMIT,
@@ -127,7 +130,7 @@ describe('POST /api/chat with the free messages used up', () => {
       windowExpiresAt: null,
       purchasedCredits: 0,
     });
-    mockUpdate.mockResolvedValue({ freeUsedInWindow: 1, purchasedCredits: 0 });
+    mockTake.mockResolvedValue([{ freeUsedInWindow: 1, purchasedCredits: 0 }]);
     mockEvalsha.mockResolvedValue([1, FREE_WINDOW_LIMIT_PER_ADDRESS]);
     mockGetSeason.mockRejectedValue(new Error('season unavailable'));
 
