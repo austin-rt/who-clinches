@@ -6,10 +6,17 @@ const mockFindSession = jest.fn();
 const mockAnswers: Record<string, unknown> = {
   aggregate: { _sum: {}, _count: 0 },
   scan: ['0', []],
+  findUnique: null,
 };
 
 const mockStore = () =>
-  new Proxy({}, { get: (_, name) => () => Promise.resolve(mockAnswers[String(name)] ?? []) });
+  new Proxy(
+    {},
+    {
+      get: (_, name) => () =>
+        Promise.resolve(String(name) in mockAnswers ? mockAnswers[String(name)] : []),
+    }
+  );
 
 jest.mock('@/lib/db/client', () => ({
   db: new Proxy(
@@ -65,6 +72,24 @@ describe('the admin routes', () => {
     mockFindSession.mockResolvedValue({ expiresAt: new Date(Date.now() + 60_000) });
 
     expect((await handler(makeRequest(method))).status).not.toBe(404);
+  });
+
+  it('answers 400, not 404, when credits are granted to an unknown person', async () => {
+    mockFindSession.mockResolvedValue({ expiresAt: new Date(Date.now() + 60_000) });
+
+    const { POST: grantCredits } = jest.requireActual<Record<string, Handler>>(
+      join(ADMIN_ROUTES, 'credit-stats/route.ts')
+    );
+
+    const response = await grantCredits(
+      new NextRequest('https://example.com/api/admin/credit-stats', {
+        method: 'POST',
+        headers: { cookie: 'cadm=token' },
+        body: JSON.stringify({ action: 'grant', identifier: 'nobody@example.com', amount: 1 }),
+      })
+    );
+
+    expect([response.status, await response.json()]).toEqual([400, { error: 'User not found' }]);
   });
 
   it.each(handlers)('%s %s answers 404 on the live site', async (method, _, handler) => {

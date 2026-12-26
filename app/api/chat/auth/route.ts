@@ -56,7 +56,6 @@ export const POST = async (request: NextRequest) => {
     await sendMagicLinkEmail(email, token);
     return Response.json({ sent: true });
   } catch (error) {
-    const { logError } = await import('@/lib/errorLogger');
     await logError(error, { endpoint: '/api/chat/auth', action: 'send-magic-link' });
     return Response.json({ error: 'Failed to send verification email' }, { status: 500 });
   }

@@ -73,7 +73,7 @@ export const POST = async (request: NextRequest) => {
       : await db.chatUser.findUnique({ where: { anonymousId: trimmed } });
 
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: 'User not found' }, { status: 400 });
     }
 
     const donations = await db.donation.findMany({
@@ -110,7 +110,7 @@ export const POST = async (request: NextRequest) => {
       : await db.chatUser.findUnique({ where: { anonymousId: trimmed } });
 
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: 'User not found' }, { status: 400 });
     }
 
     const updated = await db.chatUser.update({
