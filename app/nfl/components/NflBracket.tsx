@@ -87,8 +87,9 @@ const ByeCard = ({ entry, side }: { entry: NflStandingEntry; side: 'left' | 'rig
         </span>
       </div>
       <div
-        className="flex h-10 items-center justify-center border-t border-black/20 px-3 text-xs font-medium uppercase tracking-wide"
-        style={{ backgroundColor: `${bg}22`, color: fg, opacity: 0.7 }}
+        data-testid="first-round-bye"
+        className="flex h-10 items-center justify-center border-t border-black/20 px-3 text-xs font-medium uppercase tracking-wide text-base-content"
+        style={{ backgroundColor: `${bg}22` }}
       >
         First-round bye
       </div>
