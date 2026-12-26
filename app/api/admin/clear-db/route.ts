@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export const POST = async (request: NextRequest) => {
-  if (!isAdminAllowed()) {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 

@@ -67,7 +67,7 @@ Fill in your API keys:
 | `VOYAGE_API_KEY`                  | [Voyage AI](https://www.voyageai.com/)  | Embeddings for RAG knowledge base.                                                          |
 | `CRON_SECRET`                     | —                                       | Bearer token for Vercel cron job auth (required in prod/preview).                           |
 | `RESEND_API_KEY`                  | [Resend](https://resend.com/)           | Magic link emails for donor verification and admin alerts.                                  |
-| `RESEND_ADMIN_EMAIL`              | —                                       | Admin notification recipient (default: `whoclinches@austinrt.com`).                         |
+| `RESEND_ADMIN_EMAIL`              | —                                       | Admin sign-in address and notification recipient (default: `whoclinches@austinrt.com`).     |
 | `BMC_WEBHOOK_SECRET`              | —                                       | HMAC verification for Buy Me a Coffee donation webhooks.                                    |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | —                                       | Passes Vercel's sign-in on preview for browser testing.                                     |
 | `CFBD_GRAPHQL_QUERIES`            | —                                       | Production only. `true` routes games/teams through CFBD GraphQL. Unset means off.           |

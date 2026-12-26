@@ -321,7 +321,7 @@ export const POST = async (request: NextRequest) => {
       return Response.json({ error: 'Message too long' }, { status: 400 });
     }
 
-    const isMaintainer = isChatAdmin(request);
+    const isMaintainer = await isChatAdmin(request.cookies);
 
     const isNfl = conferenceHint === 'NFL';
 

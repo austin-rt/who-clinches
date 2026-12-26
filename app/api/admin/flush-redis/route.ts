@@ -1,12 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAllowed, getEnvironmentLabel } from '@/lib/admin/is-admin-allowed';
 import { redis } from '@/lib/redis';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export const POST = async () => {
-  if (!isAdminAllowed()) {
+export const POST = async (request: NextRequest) => {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
