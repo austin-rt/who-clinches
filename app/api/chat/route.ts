@@ -289,6 +289,7 @@ const executeSimulateTool = async (
 };
 
 export const POST = async (request: NextRequest) => {
+  let charge: { chatUserId: string; source: 'free' | 'credits' } | null = null;
   try {
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'anonymous';
     const retrySeconds = process.env.VERCEL_ENV ? checkChatRateLimit(ip) : null;
@@ -369,9 +370,9 @@ export const POST = async (request: NextRequest) => {
     }
 
     const { chatUserId, setCookie } = getOrCreateChatIdentity(request);
-    const skipUsageCheck = !runtimeConfig.chatRateLimitOn || isMaintainer;
+    const personLimitOn = runtimeConfig.chatRateLimitOn;
 
-    if (!skipUsageCheck) {
+    if (personLimitOn && !isMaintainer) {
       const providerStatus = await isProviderAvailable();
       if (!providerStatus.available) {
         return Response.json(
@@ -386,8 +387,9 @@ export const POST = async (request: NextRequest) => {
     }
 
     let usageResult: UsageResult | null = null;
-    if (!skipUsageCheck) {
-      usageResult = await checkAndDeductUsage(chatUserId);
+    const address = process.env.VERCEL_ENV ? ip : null;
+    if (!isMaintainer && (address || personLimitOn)) {
+      usageResult = await checkAndDeductUsage(chatUserId, address, personLimitOn);
       if (!usageResult.allowed) {
         const headers: HeadersInit = {};
         if (setCookie) headers['Set-Cookie'] = buildCookieHeader(chatUserId);
@@ -402,6 +404,7 @@ export const POST = async (request: NextRequest) => {
           { status: 429, headers }
         );
       }
+      if (usageResult.source) charge = { chatUserId, source: usageResult.source };
     }
 
     const confMeta = conf ? CFB_CONFERENCE_METADATA[conf] : null;
@@ -796,7 +799,7 @@ export const POST = async (request: NextRequest) => {
           if (isMaintainer) donePayload.maintainer = true;
           if (usageResult) {
             donePayload.usage = {
-              freeRemaining: usageResult.source === 'free' ? usageResult.freeRemaining : 0,
+              freeRemaining: usageResult.freeRemaining,
               creditsRemaining: usageResult.creditsRemaining,
               source: usageResult.source,
               windowResetsIn: usageResult.windowResetsIn,
@@ -851,6 +854,7 @@ export const POST = async (request: NextRequest) => {
 
     return new Response(readable, { headers: responseHeaders });
   } catch (error) {
+    if (charge) await refundUsage(charge.chatUserId, charge.source).catch(() => {});
     await logError(error, { endpoint: '/api/chat', action: 'chat' });
     return Response.json(
       { error: error instanceof Error ? error.message : 'Internal server error' },
