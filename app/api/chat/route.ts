@@ -4,7 +4,7 @@ import { db } from '@/lib/db/client';
 import { createHash } from 'crypto';
 import { getTeamMatcher } from '@/lib/cfb/helpers/team-index';
 import {
-  loadConferenceData,
+  tryLoadConferenceData,
   formatStandingsContext,
   formatGamesContext,
   formatRagContext,
@@ -184,7 +184,7 @@ interface SimulateToolInput {
 
 const executeSimulateTool = async (
   toolInput: SimulateToolInput,
-  data: Awaited<ReturnType<typeof loadConferenceData>>,
+  data: NonNullable<Awaited<ReturnType<typeof tryLoadConferenceData>>>,
   conf: CFBConferenceAbbreviation
 ): Promise<string> => {
   const scenario = toolInput.scenario ?? 'custom';
@@ -411,7 +411,7 @@ export const POST = async (request: NextRequest) => {
     const season = clientSeason ?? (await getDefaultSeasonFromCfbd());
 
     const contextParts: string[] = [];
-    let confData: Awaited<ReturnType<typeof loadConferenceData>> | null = null;
+    let confData: Awaited<ReturnType<typeof tryLoadConferenceData>> = null;
 
     let userLocation = 'Home page';
     if (isNfl) userLocation = 'NFL section';
@@ -424,18 +424,24 @@ export const POST = async (request: NextRequest) => {
 
     if (conf && confMeta) {
       const [data, ragChunks] = await Promise.all([
-        loadConferenceData(conf),
+        tryLoadConferenceData(conf),
         runtimeConfig.ragOn
           ? retrieveRelevantChunks(message, confMeta.cfbdId)
           : Promise.resolve([]),
       ]);
       confData = data;
 
-      contextParts.push(
-        formatStandingsContext(data.standings, data.teams),
-        formatGamesContext(data.games, data.teams),
-        buildTeamReferenceContext(data.teams)
-      );
+      if (data) {
+        contextParts.push(
+          formatStandingsContext(data.standings, data.teams),
+          formatGamesContext(data.games, data.teams),
+          buildTeamReferenceContext(data.teams)
+        );
+      } else {
+        contextParts.push(
+          `The ${confMeta.name} games and standings could not be loaded. Say so if the question needs them.`
+        );
+      }
 
       if (ragChunks.length > 0) contextParts.push(formatRagContext(ragChunks));
 

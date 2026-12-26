@@ -13,7 +13,8 @@ export const clearVenueMemo = (): void => {
 export const getVenueMap = async (): Promise<Map<number, CfbdVenue>> => {
   if (memo && Date.now() < memo.expiresAt) return memo.data;
 
-  const venues = await fetch(KEY, () => getVenuesFromCfbd());
+  const venues = await fetch(KEY, () => getVenuesFromCfbd()).catch(() => null);
+  if (!venues) return new Map();
   await persistRedisKey(KEY);
 
   const map = new Map<number, CfbdVenue>();

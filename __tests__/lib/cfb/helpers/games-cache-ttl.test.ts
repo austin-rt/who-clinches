@@ -1,5 +1,5 @@
 import {
-  getGamesCacheVerdict,
+  getGamesCacheTtl,
   LIVE_GAMES_TTL_SECONDS,
   IMMINENT_GAMES_TTL_SECONDS,
   PENDING_GAMES_TTL_SECONDS,
@@ -10,14 +10,14 @@ import {
 const NOW = new Date('2025-10-11T20:00:00Z').getTime();
 const at = (offsetMs: number) => new Date(NOW + offsetMs).toISOString();
 
-describe('getGamesCacheVerdict', () => {
+describe('getGamesCacheTtl', () => {
   it('caches a fully completed slate permanently', () => {
     const games = [
       { completed: true, startDate: at(-7 * 24 * 60 * 60 * 1000) },
       { completed: true, startDate: at(-3 * 60 * 60 * 1000) },
     ];
 
-    expect(getGamesCacheVerdict(games, NOW)).toEqual({ kind: 'persist' });
+    expect(getGamesCacheTtl(games, NOW)).toBeUndefined();
   });
 
   it('caches for seconds while a game is in progress', () => {
@@ -26,37 +26,25 @@ describe('getGamesCacheVerdict', () => {
       { completed: false, startDate: at(-60 * 60 * 1000) },
     ];
 
-    expect(getGamesCacheVerdict(games, NOW)).toEqual({
-      kind: 'expire',
-      ttlSeconds: LIVE_GAMES_TTL_SECONDS,
-    });
+    expect(getGamesCacheTtl(games, NOW)).toBe(LIVE_GAMES_TTL_SECONDS);
   });
 
   it('caches briefly when kickoff is imminent', () => {
     const games = [{ completed: false, startDate: at(60 * 60 * 1000) }];
 
-    expect(getGamesCacheVerdict(games, NOW)).toEqual({
-      kind: 'expire',
-      ttlSeconds: IMMINENT_GAMES_TTL_SECONDS,
-    });
+    expect(getGamesCacheTtl(games, NOW)).toBe(IMMINENT_GAMES_TTL_SECONDS);
   });
 
   it('does not treat a long-past unfinished game as live', () => {
     const games = [{ completed: false, startDate: at(-(LIVE_WINDOW_MS + 60 * 60 * 1000)) }];
 
-    expect(getGamesCacheVerdict(games, NOW)).toEqual({
-      kind: 'expire',
-      ttlSeconds: PENDING_GAMES_TTL_SECONDS,
-    });
+    expect(getGamesCacheTtl(games, NOW)).toBe(PENDING_GAMES_TTL_SECONDS);
   });
 
   it('does not treat a distant kickoff as imminent', () => {
     const games = [{ completed: false, startDate: at(IMMINENT_WINDOW_MS + 60 * 60 * 1000) }];
 
-    expect(getGamesCacheVerdict(games, NOW)).toEqual({
-      kind: 'expire',
-      ttlSeconds: PENDING_GAMES_TTL_SECONDS,
-    });
+    expect(getGamesCacheTtl(games, NOW)).toBe(PENDING_GAMES_TTL_SECONDS);
   });
 
   it('never leaves a pending slate on the week-long season ttl so preseason odds stay fresh', () => {
@@ -65,10 +53,7 @@ describe('getGamesCacheVerdict', () => {
       { completed: false, startDate: at(20 * 24 * 60 * 60 * 1000) },
     ];
 
-    expect(getGamesCacheVerdict(games, NOW)).toEqual({
-      kind: 'expire',
-      ttlSeconds: PENDING_GAMES_TTL_SECONDS,
-    });
+    expect(getGamesCacheTtl(games, NOW)).toBe(PENDING_GAMES_TTL_SECONDS);
   });
 
   it('prefers the live window over the imminent window', () => {
@@ -77,22 +62,16 @@ describe('getGamesCacheVerdict', () => {
       { completed: false, startDate: at(60 * 60 * 1000) },
     ];
 
-    expect(getGamesCacheVerdict(games, NOW)).toEqual({
-      kind: 'expire',
-      ttlSeconds: LIVE_GAMES_TTL_SECONDS,
-    });
+    expect(getGamesCacheTtl(games, NOW)).toBe(LIVE_GAMES_TTL_SECONDS);
   });
 
-  it('leaves an empty slate on the default season ttl', () => {
-    expect(getGamesCacheVerdict([], NOW)).toEqual({ kind: 'default' });
+  it('never caches an empty slate permanently', () => {
+    expect(getGamesCacheTtl([], NOW)).toBe(PENDING_GAMES_TTL_SECONDS);
   });
 
   it('ignores an unparseable start date rather than treating it as live', () => {
     const games = [{ completed: false, startDate: 'not-a-date' }];
 
-    expect(getGamesCacheVerdict(games, NOW)).toEqual({
-      kind: 'expire',
-      ttlSeconds: PENDING_GAMES_TTL_SECONDS,
-    });
+    expect(getGamesCacheTtl(games, NOW)).toBe(PENDING_GAMES_TTL_SECONDS);
   });
 });

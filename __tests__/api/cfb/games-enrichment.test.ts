@@ -150,6 +150,36 @@ describe('games API enrichment', () => {
     expect(mockGetFpi).not.toHaveBeenCalled();
   });
 
+  it('answers an error when the games request fails', async () => {
+    mockGetGames.mockRejectedValue(new Error('CFBD answered 429'));
+
+    const { GET } = await import('@/app/api/games/[sport]/[conf]/route');
+    const res = await GET(makeRequest('sec'), {
+      params: Promise.resolve({ sport: 'cfb', conf: 'sec' }),
+    });
+
+    expect(res.status).toBe(500);
+  });
+
+  it.each([
+    ['rankings', mockGetRankings],
+    ['SP+', mockGetSp],
+    ['FPI', mockGetFpi],
+  ])('still answers the games when the %s request fails', async (_name, request) => {
+    request.mockRejectedValue(new Error('CFBD answered 429'));
+    mockGetTeams.mockResolvedValue({
+      AAC: [baseCfbdTeam(1, 'Home Team'), baseCfbdTeam(2, 'Away Team')],
+    });
+
+    const { GET } = await import('@/app/api/games/[sport]/[conf]/route');
+    const res = await GET(makeRequest('aac'), {
+      params: Promise.resolve({ sport: 'cfb', conf: 'aac' }),
+    });
+    const data = await res.json();
+
+    expect(data.events).toHaveLength(1);
+  });
+
   it('sets short cache duration for live games', async () => {
     mockGetGames.mockResolvedValue([
       baseCfbdGame({
