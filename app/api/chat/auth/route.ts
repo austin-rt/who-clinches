@@ -1,19 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createMagicLink, sendMagicLinkEmail } from '@/lib/chat/magic-link';
+import { createMagicLink, sendMagicLinkEmail, wasLinkJustSent } from '@/lib/chat/magic-link';
 import { buildAdminClearCookieHeader, endAdminSession } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
-import { redis } from '@/lib/redis';
-
-const RATE_LIMIT_WINDOW_S = 120;
-
-const checkEmailRateLimit = async (email: string): Promise<boolean> => {
-  if (!redis) return true;
-  const key = `magic-link:${email}`;
-  const exists = await redis.get(key);
-  if (exists) return false;
-  await redis.set(key, '1', { ex: RATE_LIMIT_WINDOW_S });
-  return true;
-};
 
 export const DELETE = async (request: NextRequest) => {
   const secure = process.env.VERCEL_ENV ? '; Secure' : '';
@@ -43,8 +31,7 @@ export const POST = async (request: NextRequest) => {
       return Response.json({ error: 'Valid email is required' }, { status: 400 });
     }
 
-    const allowed = await checkEmailRateLimit(email);
-    if (!allowed) {
+    if (await wasLinkJustSent(email)) {
       return Response.json(
         { error: 'Please wait before requesting another link' },
         { status: 429 }

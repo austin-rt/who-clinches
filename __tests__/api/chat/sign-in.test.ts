@@ -7,6 +7,7 @@ interface StoredLink {
   email: string;
   expiresAt: Date;
   usedAt: Date | null;
+  createdAt: Date;
 }
 
 let mockLinks: StoredLink[] = [];
@@ -18,7 +19,13 @@ jest.mock('@/lib/db/client', () => ({
   db: {
     magicLink: {
       create: ({ data }: { data: StoredLink }) =>
-        Promise.resolve(mockLinks.push({ ...data, usedAt: null })),
+        Promise.resolve(mockLinks.push({ ...data, usedAt: null, createdAt: new Date() })),
+      count: ({ where }: { where: { email: string; createdAt: { gt: Date } } }) =>
+        Promise.resolve(
+          mockLinks.filter(
+            (link) => link.email === where.email && link.createdAt > where.createdAt.gt
+          ).length
+        ),
       updateManyAndReturn: ({
         where,
         data,
@@ -47,13 +54,6 @@ jest.mock('@/lib/db/client', () => ({
       create: (...args: unknown[]) => mockCreateSession(...args),
       deleteMany: (...args: unknown[]) => mockDeleteSession(...args),
     },
-  },
-}));
-jest.mock('@/lib/redis', () => ({
-  redis: {
-    get: () => Promise.resolve(null),
-    set: () => Promise.resolve('OK'),
-    setex: () => Promise.resolve('OK'),
   },
 }));
 jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
@@ -123,6 +123,27 @@ describe('signing in by email', () => {
         html: expect.stringContaining(address + mockLinks[0].token),
       })
     );
+  });
+
+  it('sends one link in 2 minutes to an address, however it is typed', async () => {
+    await askForLink('fan@example.com');
+
+    expect((await askForLink(' Fan@Example.com ')).status).toBe(429);
+  });
+
+  it('sends another link to an address after 2 minutes', async () => {
+    await askForLink('fan@example.com');
+    jest.useFakeTimers({ now: Date.now() + 2 * 60_000 + 1_000 });
+    const response = await askForLink('fan@example.com');
+    jest.useRealTimers();
+
+    expect(response.status).toBe(200);
+  });
+
+  it('sends a link to a second address at once', async () => {
+    await askForLink('fan@example.com');
+
+    expect((await askForLink('other@example.com')).status).toBe(200);
   });
 
   it('answers with an error when the email cannot be sent', async () => {
