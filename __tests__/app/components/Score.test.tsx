@@ -5,7 +5,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import Score from '@/app/components/Game/Score';
-import gamePicksReducer from '@/app/store/gamePicksSlice';
+import gamePicksReducer, { setGamePick, GamePick } from '@/app/store/gamePicksSlice';
 import uiReducer from '@/app/store/uiSlice';
 import { GameLean } from '@/lib/types';
 
@@ -60,11 +60,12 @@ const mockGame: GameLean = {
   predictedScore: { home: 24, away: 21 },
 };
 
-const renderScore = () => {
+const renderScore = (game: GameLean = mockGame, pick?: GamePick) => {
   const store = createStore();
+  if (pick) store.dispatch(setGamePick({ gameId: game.id, pick }));
   render(
     <Provider store={store}>
-      <Score game={mockGame} />
+      <Score game={game} />
     </Provider>
   );
   return store;
@@ -72,6 +73,27 @@ const renderScore = () => {
 
 const getAwayInput = () => screen.getByTestId('score-input-away').querySelector('input')!;
 const getHomeInput = () => screen.getByTestId('score-input-home').querySelector('input')!;
+
+describe('Score of a finished game', () => {
+  const tiedGame: GameLean = {
+    ...mockGame,
+    state: 'post',
+    completed: true,
+    home: { ...mockGame.home, score: 27 },
+    away: { ...mockGame.away, score: 27 },
+    predictedScore: { home: 27, away: 27 },
+  };
+
+  it('shows a tie as it ended when the pick is only the default', () => {
+    renderScore(tiedGame, { homeScore: 28, awayScore: 27, isDefault: true });
+    expect(getHomeInput().value).toBe('27');
+  });
+
+  it("shows the visitor's own pick over the score", () => {
+    renderScore(tiedGame, { homeScore: 28, awayScore: 27 });
+    expect(getHomeInput().value).toBe('28');
+  });
+});
 
 describe('Score input validation', () => {
   describe('handleScoreChange rejects non-numeric input', () => {

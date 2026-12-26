@@ -10,7 +10,7 @@ const TTL_5_MIN = 300;
 const TTL_1_HR = 3600;
 const TTL_24_HR = 86400;
 
-const isCurrentSeason = (season: number): boolean => {
+export const isCurrentSeason = (season: number): boolean => {
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();

@@ -17,6 +17,19 @@ const readFixture = async <T>(relativePath: string): Promise<T> => {
   return JSON.parse(raw) as T;
 };
 
+export const requireSeason = (
+  scoreboard: EspnScoreboardGenerated,
+  season: number
+): EspnScoreboardGenerated => {
+  const otherSeasonGame = scoreboard.events.find((event) => event.season.year !== season);
+  if (otherSeasonGame) {
+    throw new Error(
+      `ESPN scoreboard API returned season ${otherSeasonGame.season.year} for ${season}`
+    );
+  }
+  return scoreboard;
+};
+
 export const getScoreboard = async (
   season: number,
   week: number
@@ -26,12 +39,12 @@ export const getScoreboard = async (
   }
 
   try {
-    const url = `${ESPN_BASE}/scoreboard?season=${season}&week=${week}&seasontype=2`;
+    const url = `${ESPN_BASE}/scoreboard?dates=${season}&week=${week}&seasontype=2`;
     const response = await globalThis.fetch(url);
     if (!response.ok) {
       throw new Error(`ESPN scoreboard API returned ${response.status}`);
     }
-    return (await response.json()) as EspnScoreboardGenerated;
+    return requireSeason((await response.json()) as EspnScoreboardGenerated, season);
   } catch (error) {
     await logError(error, { action: 'espn-nfl-get-scoreboard', season, week });
     throw error;

@@ -30,6 +30,15 @@ test('NFL filter navigates to team page', async ({ page }) => {
   await expect(page.getByTestId('simulate-button')).toBeVisible({ timeout: 15_000 });
 });
 
+test('NFL page says so when the season has no games yet', async ({ page }) => {
+  await page.route('**/api/games/nfl', (route) =>
+    route.fulfill({ json: { events: [], teams: [], season: 2027 } })
+  );
+  await page.goto('/nfl', { waitUntil: 'load' });
+
+  await expect(page.getByTestId('nfl-no-games')).toBeVisible();
+});
+
 test('NFL invalid filter shows error', async ({ page }) => {
   await page.goto('/nfl/xyz', { waitUntil: 'load' });
 

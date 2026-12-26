@@ -9,6 +9,7 @@ Available endpoints:
 
 /scoreboard — season?, week?, seasontype? (1=pre, 2=regular, 3=post)
   Returns all games for a given week with scores, teams, odds, status, venue.
+  Without week it returns the week being played, and fails for any other season than the current one.
   Example: {"endpoint": "/scoreboard", "params": {"season": "2024", "week": "1"}}
 
 /teams — Returns all 32 teams with IDs, abbreviations, logos, records, links.
