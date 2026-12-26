@@ -4,6 +4,7 @@ import { magicLinkHtml } from '@/lib/email-templates';
 import { getEnvironmentLabel } from '@/lib/admin/is-admin-allowed';
 
 const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
+const MAGIC_LINK_WAIT_MS = 2 * 60 * 1000;
 
 const SITE_URLS = {
   production: 'https://whoclinches.com',
@@ -23,6 +24,13 @@ export const createMagicLink = async (email: string): Promise<string> => {
     },
   });
   return token;
+};
+
+export const wasLinkJustSent = async (email: string): Promise<boolean> => {
+  const sent = await db.magicLink.count({
+    where: { email, createdAt: { gt: new Date(Date.now() - MAGIC_LINK_WAIT_MS) } },
+  });
+  return sent > 0;
 };
 
 export const verifyMagicLink = async (token: string): Promise<string | null> => {
