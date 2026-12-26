@@ -22,6 +22,15 @@ test('/nfl does not scroll sideways on a phone after Simulate', async ({ page })
   expect(await pageWidth(page)).toBe(PHONE.width);
 });
 
+test('the share box keeps the page margin on a phone', async ({ page }) => {
+  await simulateOnPhone(page, '/cfb/sec');
+  const shareBox = page.getByTestId('share-section');
+  await expect(shareBox).toBeVisible({ timeout: 10_000 });
+
+  const { x, width } = (await shareBox.boundingBox())!;
+  expect(x + width).toBeLessThanOrEqual(344);
+});
+
 for (const conf of CONFERENCES) {
   test(`/cfb/${conf} does not scroll sideways on a phone after Simulate`, async ({ page }) => {
     await simulateOnPhone(page, `/cfb/${conf}`);
