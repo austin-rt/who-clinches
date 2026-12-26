@@ -22,7 +22,8 @@ const isHistorical = async (params: Record<string, string>): Promise<boolean> =>
   if (!year) return false;
   const requested = parseInt(year, 10);
   if (isNaN(requested)) return false;
-  const calendar = await getCalendar(requested);
+  const calendar = await getCalendar(requested).catch(() => null);
+  if (!calendar) return false;
   if (calendar.length === 0) return requested < new Date().getFullYear();
   const seasonEnd = new Date(calendar[calendar.length - 1].endDate).getTime();
   return Date.now() > seasonEnd;

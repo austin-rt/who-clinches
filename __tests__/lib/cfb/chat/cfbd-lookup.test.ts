@@ -1,5 +1,6 @@
 import { getCalendar } from '@/lib/cfb/calendar-cached';
 import { executeCfbdLookup } from '@/lib/cfb/chat/cfbd-lookup';
+import { PENDING_GAMES_TTL_SECONDS } from '@/lib/cfb/helpers/games-cache-ttl';
 import { fetch as redisFetch, persistRedisKey } from '@/lib/redis';
 
 jest.mock('@/lib/cfb/calendar-cached', () => ({ getCalendar: jest.fn() }));
@@ -20,21 +21,29 @@ describe('executeCfbdLookup', () => {
     jest.mocked(getCalendar).mockResolvedValue([]);
   });
 
-  it('answers the chat with the failure when the calendar request fails', async () => {
+  it('still answers the lookup when the calendar request fails', async () => {
     jest.mocked(getCalendar).mockRejectedValue(new Error('CFBD answered 429'));
+    jest.mocked(redisFetch).mockResolvedValue([{ id: 1 }]);
 
-    await expect(executeCfbdLookup('/games', { year: '2025' })).resolves.toBe(
-      'CFBD lookup failed: CFBD answered 429'
-    );
+    await expect(executeCfbdLookup('/games', { year: '2025' })).resolves.toContain('"id": 1');
   });
 
-  it('gives an empty list of a finished season an expiry of six hours', async () => {
+  it('does not keep games for good when the calendar request fails', async () => {
+    jest.mocked(getCalendar).mockRejectedValue(new Error('CFBD answered 429'));
+    jest.mocked(redisFetch).mockResolvedValue([{ id: 1 }]);
+
+    await executeCfbdLookup('/games', { year: '2025' });
+
+    expect(persistRedisKey).not.toHaveBeenCalled();
+  });
+
+  it('gives an empty list of a finished season an expiry of PENDING_GAMES_TTL_SECONDS', async () => {
     jest.mocked(redisFetch).mockResolvedValue([]);
 
     await executeCfbdLookup('/games', { year: '2025' });
 
     const ttl = jest.mocked(redisFetch).mock.lastCall?.[2];
-    expect(typeof ttl === 'function' ? await ttl([]) : ttl).toBe(21600);
+    expect(typeof ttl === 'function' ? await ttl([]) : ttl).toBe(PENDING_GAMES_TTL_SECONDS);
   });
 
   it('does not take the expiry off an empty list of a finished season', async () => {

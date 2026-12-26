@@ -8,18 +8,15 @@ jest.mock('next/server', () => ({
   after: jest.fn(),
 }));
 
-jest.mock('@/lib/db/client', () => ({
-  db: {
-    chatUser: {
-      upsert: jest.fn().mockResolvedValue({
-        id: 'user-1',
-        freeUsedInWindow: 0,
-        windowExpiresAt: new Date(Date.now() + 60 * 60_000),
-        purchasedCredits: 0,
-      }),
-      update: jest.fn().mockResolvedValue({}),
-    },
-  },
+jest.mock('@/lib/db/client', () => ({ db: {} }));
+
+jest.mock('@/lib/chat/usage', () => ({
+  checkAndDeductUsage: jest.fn().mockResolvedValue({
+    allowed: true,
+    source: 'free',
+    freeRemaining: 7,
+    creditsRemaining: 0,
+  }),
 }));
 
 jest.mock('@/lib/redis', () => ({
