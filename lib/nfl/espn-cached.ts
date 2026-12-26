@@ -17,14 +17,12 @@ export const isCurrentSeason = (season: number): boolean => {
   return season === year || (month <= 1 && season === year - 1);
 };
 
-const isGameDay = (): boolean => {
-  const day = new Date().getUTCDay();
-  return day === 0 || day === 1 || day === 4;
-};
-
-const getSeasonTtl = (season: number): number => {
+const getSeasonTtl = (season: number, events: Event[]): number => {
   if (!isCurrentSeason(season)) return TTL_24_HR;
-  return isGameDay() ? TTL_5_MIN : TTL_1_HR;
+  const secondsToKickoffs = events
+    .filter((event) => event.status.type.state !== 'post')
+    .map((event) => Math.floor((new Date(event.date).getTime() - Date.now()) / 1000));
+  return Math.max(TTL_5_MIN, Math.min(TTL_1_HR, ...secondsToKickoffs));
 };
 
 export const getTeams = async (): Promise<EspnTeamsGenerated> => {
@@ -48,12 +46,11 @@ export const getTeamStatistics = (
 
 export const getAllSeasonGames = async (season: number): Promise<Event[]> => {
   const key = `${KEY_PREFIX}:season:${season}`;
-  const ttl = getSeasonTtl(season);
 
   const data = await fetch<EspnScoreboardGenerated>(
     key,
     () => espnClient.getSeasonScoreboard(season),
-    ttl
+    (scoreboard) => getSeasonTtl(season, scoreboard.events)
   );
 
   const allComplete = data.events.length > 0 && data.events.every((e) => e.status.type.completed);
