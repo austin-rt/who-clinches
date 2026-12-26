@@ -17,7 +17,7 @@ College football tiebreaker simulation app. Read the code for implementation det
 - **Admin dashboard**: Returns 404 for `/admin*` in production. Dev/preview only.
 - **DaisyUI `.btn` override**: Default button colors are stripped — new button variants must have explicit color classes defined.
 - **Same-origin check**: `/api` requests are checked in middleware, not route handlers, in production/preview. A request from outside a browser needs an `Origin` header that matches the host. Webhook and cron routes are exempt.
-- **Chat credits**: A free message needs room in two 4-hour windows: 8 per signed cookie (database) and 24 per IP address (Redis, deployed environments only). Both numbers are in `lib/chat/usage.ts`. Credits drain once either window is used up. The admin "Rate Limiting" switch turns off the per-cookie window only.
+- **Chat credits**: A free message needs room in two 4-hour windows: one per signed cookie (database) and one per IP address (Redis, deployed environments only). Both numbers are in `lib/chat/free-limits.ts`. Credits drain once either window is used up. The admin "Rate Limiting" switch turns off the per-cookie window only.
 - **CFBD chat tool**: AI can call any CFBD endpoint except a small denylist. Live-data endpoints skip Redis cache for the current season only.
 - **Season phase in chat**: System prompt includes explicit season phase (preseason/regular/postseason + current week) so the AI doesn't confuse preseason 0-0 standings with mid-season data.
 - **RAG cron dedup**: Monthly cron refreshes static CFBD sources. Hash comparison skips Voyage embedding when data is unchanged.
