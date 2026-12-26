@@ -29,10 +29,10 @@ export const persistRedisKey = async (key: string): Promise<void> => {
   }
 };
 
-export const expireRedisKey = async (key: string, ttlSeconds: number): Promise<void> => {
+export const shortenRedisExpiry = async (key: string, ttlSeconds: number): Promise<void> => {
   if (!(await isRedisEnabled())) return;
   try {
-    await redis.expire(key, ttlSeconds);
+    await redis.expire(key, ttlSeconds, 'LT');
   } catch (error) {
     await logError(error, { action: 'redis-expire', key });
   }
@@ -43,15 +43,13 @@ interface CacheEnvelope<T> {
   cachedAt: number;
 }
 
-export type TtlResolver = number | undefined | (() => Promise<number | undefined>);
-
-const resolveTtl = (ttl: TtlResolver): Promise<number | undefined> =>
-  typeof ttl === 'function' ? ttl() : Promise.resolve(ttl);
+type Ttl = number | undefined;
+export type TtlResolver<T> = Ttl | ((fresh: T) => Ttl | Promise<Ttl>);
 
 export const fetch = async <T>(
   key: string,
   fetcher: () => Promise<T>,
-  ttl?: TtlResolver
+  ttl?: TtlResolver<T>
 ): Promise<T> => {
   if (!(await isRedisEnabled())) return fetcher();
 
@@ -70,7 +68,7 @@ export const fetch = async <T>(
 
   const fresh = await fetcher();
   const envelope: CacheEnvelope<T> = { data: fresh, cachedAt: Date.now() };
-  const resolved = await resolveTtl(ttl);
+  const resolved = typeof ttl === 'function' ? await ttl(fresh) : ttl;
   try {
     if (resolved) {
       await redis.set(key, envelope, { ex: resolved });

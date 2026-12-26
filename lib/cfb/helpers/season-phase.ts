@@ -88,16 +88,19 @@ export const getSeasonPhase = async (): Promise<PhaseResult> => {
   return result;
 };
 
+export const UNKNOWN_SEASON_TTL_SECONDS = 60 * 60;
+
 export const getSeasonAwareTtl = async (
   season?: number,
   type: 'saturday' | 'sunday' = 'saturday'
 ): Promise<number | undefined> => {
   const now = Date.now();
   const year = season ?? new Date().getFullYear();
-  const calendar = await getCalendar(year);
+  const calendar = await getCalendar(year).catch(() => null);
+  if (!calendar) return UNKNOWN_SEASON_TTL_SECONDS;
 
   if (calendar.length === 0) {
-    const prev = await getCalendar(year - 1);
+    const prev = await getCalendar(year - 1).catch(() => []);
     if (prev.length > 0) {
       const prevEnd = new Date(prev[prev.length - 1].endDate).getTime();
       if (now > prevEnd) {
@@ -106,7 +109,7 @@ export const getSeasonAwareTtl = async (
         return Math.max(1, Math.floor((nextStart.getTime() - now) / 1000));
       }
     }
-    return undefined;
+    return UNKNOWN_SEASON_TTL_SECONDS;
   }
 
   const seasonStartMs = new Date(calendar[0].startDate).getTime();

@@ -2,6 +2,7 @@ import { getActiveApiKey } from '@/lib/cfb/cfbd-rest-client';
 import { getCalendar } from '@/lib/cfb/calendar-cached';
 import { fetch as redisFetch, persistRedisKey, redis } from '@/lib/redis';
 import { getSeasonAwareTtl } from '@/lib/cfb/helpers/season-phase';
+import { PENDING_GAMES_TTL_SECONDS } from '@/lib/cfb/helpers/games-cache-ttl';
 import { BLOCKED_PATHS, SKIP_CACHE_PATHS } from './cfbd-api-catalog';
 import { createHash } from 'crypto';
 
@@ -21,11 +22,14 @@ const isHistorical = async (params: Record<string, string>): Promise<boolean> =>
   if (!year) return false;
   const requested = parseInt(year, 10);
   if (isNaN(requested)) return false;
-  const calendar = await getCalendar(requested);
+  const calendar = await getCalendar(requested).catch(() => null);
+  if (!calendar) return false;
   if (calendar.length === 0) return requested < new Date().getFullYear();
   const seasonEnd = new Date(calendar[calendar.length - 1].endDate).getTime();
   return Date.now() > seasonEnd;
 };
+
+const isEmptyList = (data: unknown): boolean => Array.isArray(data) && data.length === 0;
 
 const truncateResponse = (data: unknown): string => {
   if (Array.isArray(data)) {
@@ -73,8 +77,6 @@ export const executeCfbdLookup = async (
     .slice(0, 12);
   const cacheKey = `${CACHE_PREFIX}:${path.slice(1).replace(/\//g, ':')}:${paramHash}`;
 
-  const historical = await isHistorical(params);
-
   const fetchFromCfbd = async () => {
     const response = await fetch(url.toString(), {
       headers: {
@@ -95,15 +97,17 @@ export const executeCfbdLookup = async (
   };
 
   try {
+    const historical = await isHistorical(params);
     const skipCache = !historical && SKIP_CACHE_PATHS.has(path);
     let data: unknown;
 
     if (skipCache) {
       data = await fetchFromCfbd();
     } else {
-      const ttl = await getSeasonAwareTtl();
-      data = await redisFetch<unknown>(cacheKey, fetchFromCfbd, ttl);
-      if (historical) {
+      data = await redisFetch<unknown>(cacheKey, fetchFromCfbd, (fresh) =>
+        isEmptyList(fresh) ? PENDING_GAMES_TTL_SECONDS : getSeasonAwareTtl()
+      );
+      if (historical && !isEmptyList(data)) {
         await persistRedisKey(cacheKey);
       }
     }
