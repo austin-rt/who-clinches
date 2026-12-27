@@ -14,9 +14,18 @@ interface PickedScore {
   awayScore: number;
 }
 
-const isPickedScore = ({ homeScore, awayScore }: PickedScore): boolean =>
-  [homeScore, awayScore].every((score) => Number.isInteger(score) && score >= 0) &&
-  homeScore !== awayScore;
+const isPickedScore = (pick: unknown): boolean => {
+  const { homeScore, awayScore } = (pick ?? {}) as Partial<PickedScore>;
+  return (
+    [homeScore, awayScore].every((score) => Number.isInteger(score) && Number(score) >= 0) &&
+    homeScore !== awayScore
+  );
+};
+
+const isPicks = (overrides: unknown): overrides is Record<string, PickedScore> =>
+  typeof overrides === 'object' &&
+  overrides !== null &&
+  Object.values(overrides).every(isPickedScore);
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,10 +35,18 @@ export const POST = async (
   { params }: { params: Promise<{ sport: string; conf: string }> }
 ) => {
   try {
-    const { season, overrides = {} } = await request.json();
+    const body = await request.json().catch(() => null);
+    const { season, overrides = {} } = body ?? {};
 
     if (!Number.isInteger(season)) {
       return NextResponse.json({ error: 'Season is required' }, { status: 400 });
+    }
+
+    if (!isPicks(overrides)) {
+      return NextResponse.json(
+        { error: 'Picks must be two different whole scores' },
+        { status: 400 }
+      );
     }
 
     const { sport, conf } = await params;
@@ -51,13 +68,6 @@ export const POST = async (
           return [id, { homeScore, awayScore }];
         })
     );
-
-    if (!Object.values(picks).every(isPickedScore)) {
-      return NextResponse.json(
-        { error: 'Picks must be two different whole scores' },
-        { status: 400 }
-      );
-    }
 
     const output = await runConferenceSimulation({
       games,

@@ -30,7 +30,7 @@ const ShareButton = ({ simulateResponse, overrides }: ShareButtonProps) => {
   useEffect(() => {
     if (!simulateResponse || !sport || !conf || !season) return;
 
-    const hash = JSON.stringify({ season, overrides });
+    const hash = JSON.stringify({ season, overrides, simulateResponse });
     if (fetchedHashRef.current === hash) return;
     fetchedHashRef.current = hash;
 

@@ -56,16 +56,16 @@ const conferenceData = (alabamaAtGeorgia: [number, number] | null = null) => ({
   season: SEASON,
 });
 
-const share = async (body: Record<string, unknown>, sport = 'cfb', conf = 'sec') => {
+const post = async (body: string, sport = 'cfb', conf = 'sec') => {
   const { POST } = await import('@/app/api/share/[sport]/[conf]/route');
   return POST(
-    new NextRequest(`http://localhost:3000/api/share/${sport}/${conf}`, {
-      method: 'POST',
-      body: JSON.stringify({ season: SEASON, ...body }),
-    }),
+    new NextRequest(`http://localhost:3000/api/share/${sport}/${conf}`, { method: 'POST', body }),
     { params: Promise.resolve({ sport, conf }) }
   );
 };
+
+const share = (body: Record<string, unknown>, sport?: string, conf?: string) =>
+  post(JSON.stringify({ season: SEASON, ...body }), sport, conf);
 
 const saved = (call = 0) => mockUpsert.mock.calls[call][0].create;
 
@@ -131,11 +131,27 @@ describe('sharing a simulation', () => {
     ['a part score', { homeScore: 7.5, awayScore: 14 }],
     ['a score below zero', { homeScore: -7, awayScore: 14 }],
     ['a level score', { homeScore: 7, awayScore: 7 }],
+    ['nothing in it', null],
   ])('refuses a pick with %s', async (_, pick) => {
     const response = await share({ overrides: { g1: pick } });
 
     expect(response.status).toBe(400);
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(mockLoadConferenceGames).not.toHaveBeenCalled();
+  });
+
+  it('refuses picks that are null', async () => {
+    const response = await share({ overrides: null });
+
+    expect(response.status).toBe(400);
+  });
+
+  it.each([
+    ['is not JSON', '{'],
+    ['is null', 'null'],
+  ])('refuses a body that %s', async (_, body) => {
+    const response = await post(body);
+
+    expect(response.status).toBe(400);
   });
 
   it.each([
