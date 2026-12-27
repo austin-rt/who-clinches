@@ -1,56 +1,25 @@
 import { GameLean } from '@/lib/types';
 
-export const DAY_LABELS = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-
 export type WeekDay = {
-  weekNumber: number;
-  dayOfWeek: number;
-  dayLabel: string;
+  label: string;
   games: GameLean[];
 };
 
-export const groupGamesByDay = (weeks: GameLean[][]): WeekDay[] => {
-  const result: WeekDay[] = [];
+export const groupGamesByDay = (weekGames: GameLean[]): WeekDay[] => {
+  const days = new Map<string, WeekDay>();
 
-  weeks.forEach((weekGames) => {
-    if (weekGames.length === 0) return;
-
-    const weekNumber = weekGames[0].week ?? 0;
-    const gamesByDay = new Map<number, GameLean[]>();
-
-    weekGames.forEach((game) => {
-      const dayOfWeek = new Date(game.date).getDay();
-      if (!gamesByDay.has(dayOfWeek)) {
-        gamesByDay.set(dayOfWeek, []);
-      }
-      gamesByDay.get(dayOfWeek)!.push(game);
+  [...weekGames]
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .forEach((game) => {
+      const label = new Date(game.date).toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+      });
+      const day = days.get(label) ?? { label, games: [] };
+      day.games.push(game);
+      days.set(label, day);
     });
 
-    Array.from(gamesByDay.entries())
-      .sort((a, b) => a[0] - b[0])
-      .forEach(([dayOfWeek, games]) => {
-        result.push({
-          weekNumber,
-          dayOfWeek,
-          dayLabel: DAY_LABELS[dayOfWeek] || '',
-          games,
-        });
-      });
-  });
-
-  return result.sort((a, b) => {
-    if (a.weekNumber !== b.weekNumber) {
-      return a.weekNumber - b.weekNumber;
-    }
-    return a.dayOfWeek - b.dayOfWeek;
-  });
+  return [...days.values()];
 };
-

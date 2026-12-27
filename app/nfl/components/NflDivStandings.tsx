@@ -67,7 +67,10 @@ const NflDivStandings = ({
                     <span className="text-base-content/80 flex-1 text-xs font-medium">
                       {entry.abbrev}
                     </span>
-                    <span className="text-base-content/50 text-[10px]">
+                    <span
+                      data-testid={`record-${entry.abbrev}`}
+                      className="text-base-content/50 text-[10px]"
+                    >
                       {entry.record.wins}-{entry.record.losses}
                       {entry.record.ties > 0 ? `-${entry.record.ties}` : ''}
                     </span>
