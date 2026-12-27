@@ -25,14 +25,35 @@ export interface FuzzyMatchResult {
   score: number;
 }
 
+const SHORT_NAME_LENGTH = 4;
+
+const toNamePattern = (name: string): RegExp => {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\w&])${escaped}(?![\\w&])`, name.length > SHORT_NAME_LENGTH ? 'i' : '');
+};
+
 export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
   const fuse = new Fuse(teams, fuseOptions);
+
+  const names = teams
+    .flatMap((team) =>
+      [team.school, team.mascot, ...team.alternateNames].flatMap((name) =>
+        name ? [{ team, name, pattern: toNamePattern(name) }] : []
+      )
+    )
+    .sort((a, b) => b.name.length - a.name.length);
+
+  const findNamedTeam = (query: string): TeamIndexEntry | undefined =>
+    names.find(({ pattern }) => pattern.test(query))?.team;
 
   return {
     search: (query: string, limit: number = 5): FuzzyMatchResult[] =>
       fuse.search(query, { limit }).map((r) => ({ team: r.item, score: r.score ?? 1 })),
 
     bestMatch: (query: string): FuzzyMatchResult | null => {
+      const named = findNamedTeam(query);
+      if (named) return { team: named, score: 0 };
+
       const direct = fuse.search(query, { limit: 1 });
       if (direct.length > 0 && (direct[0].score ?? 1) < 0.15) {
         return { team: direct[0].item, score: direct[0].score ?? 1 };

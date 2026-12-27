@@ -84,6 +84,21 @@ describe('createTeamMatcher', () => {
     expect(result!.team.school).toBe('Ole Miss');
   });
 
+  it.each([
+    ['How did Texas A&M finish?', 'Texas A&M'],
+    ['how did texas finish against ohio state', 'Ohio State'],
+    ['Did ALA beat anybody?', 'Alabama'],
+  ])('takes the longest name written out in %s', (question, school) => {
+    expect(matcher.bestMatch(question)).toEqual({
+      team: expect.objectContaining({ school }),
+      score: 0,
+    });
+  });
+
+  it('does not take a short abbreviation for a word in lower case', () => {
+    expect(matcher.bestMatch('did they miss the bowl?')?.score).not.toBe(0);
+  });
+
   it('returns null for completely unrelated queries', () => {
     const result = matcher.bestMatch('xyzzyplugh');
     expect(result).toBeNull();
