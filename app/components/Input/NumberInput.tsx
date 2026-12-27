@@ -12,6 +12,7 @@ interface NumberInputProps {
   disabled?: boolean;
   min?: number;
   max?: number;
+  'data-testid'?: string;
 }
 
 const sizeClasses = {
@@ -23,7 +24,18 @@ const sizeClasses = {
 
 const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
   (
-    { size = 'md', label, value, onChange, placeholder, className, disabled, min = 0, max },
+    {
+      size = 'md',
+      label,
+      value,
+      onChange,
+      placeholder,
+      className,
+      disabled,
+      min = 0,
+      max,
+      'data-testid': testId,
+    },
     ref
   ) => {
     const numValue = Number(value) || 0;
@@ -53,6 +65,7 @@ const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         <input
           ref={ref}
           type="text"
+          data-testid={testId}
           inputMode="numeric"
           pattern="[0-9]*"
           value={value}

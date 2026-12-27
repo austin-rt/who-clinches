@@ -83,6 +83,7 @@ export default function ChatCreditsPanel({
   const [grantAmount, setGrantAmount] = useState('');
   const [revokeIdentifier, setRevokeIdentifier] = useState('');
   const [creditActionLoading, setCreditActionLoading] = useState(false);
+  const [creditAnswer, setCreditAnswer] = useState<{ text: string; failed: boolean } | null>(null);
 
   const copyToClipboard = useCallback(
     (text: string) => {
@@ -99,6 +100,7 @@ export default function ChatCreditsPanel({
   ) => {
     if (!identifier.trim()) return;
     setCreditActionLoading(true);
+    setCreditAnswer(null);
     try {
       const res = await adminFetch('/api/admin/credit-stats', {
         method: 'POST',
@@ -112,15 +114,16 @@ export default function ChatCreditsPanel({
       if (!res) return;
       const data = await res.json();
       if (!res.ok) {
-        showMessage(data.error ?? 'Failed');
+        setCreditAnswer({ text: data.error ?? 'Failed', failed: true });
         return;
       }
-      showMessage(
-        `${action === 'grant' ? 'Granted' : 'Revoked'} ${data.credits} credits → balance: ${data.newBalance}`
-      );
+      setCreditAnswer({
+        text: `${action === 'grant' ? 'Granted' : 'Revoked'} ${data.credits} credits → balance: ${data.newBalance}`,
+        failed: false,
+      });
       onRefresh();
     } catch {
-      showMessage('Request failed');
+      setCreditAnswer({ text: 'Request failed', failed: true });
     } finally {
       setCreditActionLoading(false);
     }
@@ -236,34 +239,43 @@ export default function ChatCreditsPanel({
       <Divider className="my-3" />
 
       <div className="space-y-2">
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="sm:flex-1">
             <Input
               size="sm"
               label="User ID or email"
+              data-testid="credit-grant-id"
               value={grantIdentifier}
               onChange={(e) => setGrantIdentifier(e.target.value)}
               placeholder="778ffdda-9020-4016-91cc-13bf8edc21af"
               className="h-9"
             />
           </div>
-          <div className="w-28">
-            <Input.Number size="sm" label="Credits" value={grantAmount} onChange={setGrantAmount} />
+          <div className="sm:w-28">
+            <Input.Number
+              size="sm"
+              label="Credits"
+              data-testid="credit-grant-amount"
+              value={grantAmount}
+              onChange={setGrantAmount}
+            />
           </div>
           <Button.Stroked
             size="sm"
             color="primary"
+            data-testid="credit-grant"
             onClick={() => handleCreditAction('grant', grantIdentifier, grantAmount)}
             disabled={creditActionLoading || !grantIdentifier || !grantAmount}
           >
             Grant
           </Button.Stroked>
         </div>
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <div className="sm:flex-1">
             <Input
               size="sm"
               label="User ID or email"
+              data-testid="credit-revoke-id"
               value={revokeIdentifier}
               onChange={(e) => setRevokeIdentifier(e.target.value)}
               placeholder="778ffdda-9020-4016-91cc-13bf8edc21af"
@@ -279,6 +291,13 @@ export default function ChatCreditsPanel({
             Revoke
           </Button.Stroked>
         </div>
+        <p
+          role="status"
+          data-testid="credit-action-answer"
+          className={cn('text-sm', creditAnswer?.failed ? 'text-error' : 'text-success')}
+        >
+          {creditAnswer?.text}
+        </p>
       </div>
     </>
   );

@@ -60,7 +60,7 @@ export default function AdminPage() {
   const [knowledgeStatus, setKnowledgeStatus] = useState<KnowledgeStatus | null>(null);
   const [creditStats, setCreditStats] = useState<CreditStats | null>(null);
   const [redisKeys, setRedisKeys] = useState<RedisKey[]>([]);
-  const [redisKeyCount, setRedisKeyCount] = useState(0);
+  const [redisKeysError, setRedisKeysError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [cascadeMessages, setCascadeMessages] = useState<string[]>([]);
@@ -119,12 +119,10 @@ export default function AdminPage() {
       const res = await adminFetch('/api/admin/redis-keys');
       if (!res) return;
       const data = await res.json();
-      if (data.keys) {
-        setRedisKeys(data.keys);
-        setRedisKeyCount(data.count);
-      }
+      setRedisKeys(data.keys ?? []);
+      setRedisKeysError(data.keys ? null : data.error);
     } catch {
-      /* Redis not available */
+      setRedisKeysError('The list of keys could not be read');
     }
   }, [adminFetch]);
 
@@ -408,7 +406,7 @@ export default function AdminPage() {
       <FeedbackPanel />
 
       <Card
-        title={`Redis Cache (${redisKeyCount} keys)`}
+        title={redisKeysError ? 'Redis Cache' : `Redis Cache (${redisKeys.length} keys)`}
         action={
           <Button.Stroked size="xs" color="primary" onClick={fetchRedisKeys}>
             Refresh
@@ -420,7 +418,13 @@ export default function AdminPage() {
             Redis is disabled while fixtures are active — cache is empty.
           </p>
         )}
-        <RedisKeysTable data={redisKeys} onDelete={deleteRedisKeys} />
+        {redisKeysError ? (
+          <p role="alert" data-testid="redis-keys-error" className="text-sm text-error">
+            {redisKeysError}
+          </p>
+        ) : (
+          <RedisKeysTable data={redisKeys} onDelete={deleteRedisKeys} />
+        )}
       </Card>
     </div>
   );

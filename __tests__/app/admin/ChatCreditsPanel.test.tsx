@@ -1,0 +1,65 @@
+/**
+ * @jest-environment jsdom
+ */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import ChatCreditsPanel from '@/app/admin/components/ChatCreditsPanel';
+
+jest.mock('@/app/components/Common/StoreProvider', () => () => null);
+
+const mockAdminFetch = jest.fn();
+jest.mock('@/app/admin/hooks/useAdminFetch', () => ({ useAdminFetch: () => mockAdminFetch }));
+
+const NO_STATS = {
+  users: [],
+  totalDonations: 0,
+  totalDonationAmount: 0,
+  providerCooldownUntil: null,
+};
+
+const onRefresh = jest.fn();
+
+const grantFive = () => {
+  render(<ChatCreditsPanel creditStats={NO_STATS} onRefresh={onRefresh} showMessage={() => {}} />);
+  fireEvent.change(screen.getByTestId('credit-grant-id'), { target: { value: 'fan@example.com' } });
+  fireEvent.change(screen.getByTestId('credit-grant-amount'), { target: { value: '5' } });
+  fireEvent.click(screen.getByTestId('credit-grant'));
+};
+
+const expectAnswer = (text: string) =>
+  waitFor(() => expect(screen.getByTestId('credit-action-answer')).toHaveTextContent(text));
+
+describe('ChatCreditsPanel', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('shows the new balance under the buttons after a grant', async () => {
+    mockAdminFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ credits: 5, newBalance: 12 }),
+    });
+
+    grantFive();
+
+    await expectAnswer('Granted 5 credits → balance: 12');
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows why a grant was refused, and refreshes nothing', async () => {
+    mockAdminFetch.mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: 'User not found' }),
+    });
+
+    grantFive();
+
+    await expectAnswer('User not found');
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it('says the request failed when no answer came', async () => {
+    mockAdminFetch.mockRejectedValue(new Error('offline'));
+
+    grantFive();
+
+    await expectAnswer('Request failed');
+  });
+});

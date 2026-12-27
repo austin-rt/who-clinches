@@ -31,22 +31,25 @@ export const GET = async (request: NextRequest) => {
     }
 
     const ttlPipeline = redis.pipeline();
-    const valPipeline = redis.pipeline();
+    const typePipeline = redis.pipeline();
     for (const key of keys) {
       ttlPipeline.ttl(key);
-      valPipeline.get(key);
+      typePipeline.type(key);
     }
     const ttls = (await ttlPipeline.exec()) as number[];
-    const vals = await valPipeline.exec();
+    const types = (await typePipeline.exec()) as string[];
 
-    const entries = keys.map((key, i) => {
-      const val = vals[i] as { cachedAt?: number } | null;
-      return {
-        key,
-        ttl: ttls[i],
-        cachedAt: val?.cachedAt ?? null,
-      };
-    });
+    const cachedKeys = keys.filter((_, i) => types[i] === 'string');
+    const values = cachedKeys.length > 0 ? await redis.mget<unknown[]>(cachedKeys) : [];
+    const cachedAts = new Map(
+      cachedKeys.map((key, i) => [key, (values[i] as { cachedAt?: number } | null)?.cachedAt])
+    );
+
+    const entries = keys.map((key, i) => ({
+      key,
+      ttl: ttls[i],
+      cachedAt: cachedAts.get(key) ?? null,
+    }));
 
     return NextResponse.json({ keys: entries, count: entries.length });
   } catch (error) {
