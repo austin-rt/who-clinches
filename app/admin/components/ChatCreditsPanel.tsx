@@ -30,7 +30,7 @@ export interface CreditStats {
   users: ChatUserRow[];
   totalDonations: number;
   totalDonationAmount: number;
-  providerCooldownUntil: string | null;
+  restingProviders: Array<{ name: string; until: string }>;
 }
 
 const CopyButton = ({ text, onCopy }: { text: string; onCopy: (t: string) => void }) => {
@@ -196,11 +196,11 @@ export default function ChatCreditsPanel({
       <div className="grid grid-cols-2 gap-4 text-sm md:grid-cols-3">
         <Stat label="Donations" value={creditStats.totalDonations} />
         <Stat label="Donation Total" value={`$${creditStats.totalDonationAmount.toFixed(2)}`} />
-        {creditStats.providerCooldownUntil && (
-          <div className="bg-warning/10 rounded px-3 py-2 text-xs text-warning">
-            Anthropic cooldown until {shortDateTime(creditStats.providerCooldownUntil)}
+        {creditStats.restingProviders.map(({ name, until }) => (
+          <div key={name} className="bg-warning/10 rounded px-3 py-2 text-xs text-warning">
+            {name} resting until {shortDateTime(until)}
           </div>
-        )}
+        ))}
       </div>
 
       <div className="mt-3 overflow-x-auto">

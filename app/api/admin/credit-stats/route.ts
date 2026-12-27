@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAllowed } from '@/lib/admin/is-admin-allowed';
 import { db } from '@/lib/db/client';
-import { redis } from '@/lib/redis';
+import { getRestingProviders } from '@/lib/chat/free-models';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,25 +11,14 @@ export const GET = async (request: NextRequest) => {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
-  const [users, donationAgg] = await Promise.all([
+  const [users, donationAgg, restingProviders] = await Promise.all([
     db.chatUser.findMany({
       orderBy: { updatedAt: 'desc' },
       take: 100,
     }),
     db.donation.aggregate({ _count: true, _sum: { amount: true } }),
+    getRestingProviders(),
   ]);
-
-  let providerCooldownUntil: string | null = null;
-  try {
-    if (redis) {
-      const cooldownTs = await redis.get<string>('anthropic:cooldown');
-      if (cooldownTs && Number(cooldownTs) > Date.now()) {
-        providerCooldownUntil = new Date(Number(cooldownTs)).toISOString();
-      }
-    }
-  } catch {
-    // Redis not available
-  }
 
   return NextResponse.json({
     users: users.map((u) => ({
@@ -44,7 +33,7 @@ export const GET = async (request: NextRequest) => {
     })),
     totalDonations: donationAgg._count,
     totalDonationAmount: donationAgg._sum.amount ?? 0,
-    providerCooldownUntil,
+    restingProviders,
   });
 };
 

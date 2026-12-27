@@ -1,0 +1,246 @@
+import { NextRequest } from 'next/server';
+import { POST } from '@/app/api/chat/route';
+import { tryLoadConferenceData } from '@/lib/cfb/chat/context-assembly';
+import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
+import { getTeamMatcher } from '@/lib/cfb/helpers/team-index';
+import { askFreeModel, ModelsRestingError, type ModelAnswer } from '@/lib/chat/free-models';
+import { refundUsage } from '@/lib/chat/usage';
+import { logError } from '@/lib/errorLogger';
+import { NFL_SEASON } from '../../lib/nfl/chat/nfl-games';
+
+jest.mock('next/server', () => ({
+  ...jest.requireActual<typeof import('next/server')>('next/server'),
+  after: jest.fn(),
+}));
+
+jest.mock('@/lib/db/client', () => ({ db: {} }));
+
+jest.mock('@/lib/redis', () => ({ redis: null, fetch: jest.fn() }));
+
+jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
+
+jest.mock('@/lib/rag/retrieval', () => ({
+  retrieveRelevantChunks: jest.fn().mockResolvedValue([]),
+}));
+
+jest.mock('@/lib/cfb/helpers/team-index', () => ({ getTeamMatcher: jest.fn() }));
+
+jest.mock('@/lib/cfb/helpers/get-default-season-cfbd', () => ({
+  getDefaultSeasonFromCfbd: jest.fn().mockResolvedValue(2025),
+}));
+
+jest.mock('@/lib/chat/usage', () => ({
+  checkAndDeductUsage: jest.fn().mockResolvedValue({
+    allowed: true,
+    source: 'free',
+    freeRemaining: 7,
+    creditsRemaining: 0,
+  }),
+  refundUsage: jest.fn().mockResolvedValue(undefined),
+}));
+
+jest.mock('@/lib/chat/free-models', () => ({
+  ...jest.requireActual<typeof import('@/lib/chat/free-models')>('@/lib/chat/free-models'),
+  askFreeModel: jest.fn(),
+  getModelsRestSeconds: jest.fn().mockResolvedValue(0),
+}));
+
+jest.mock('@/lib/cfb/chat/context-assembly', () => ({
+  ...jest.requireActual<typeof import('@/lib/cfb/chat/context-assembly')>(
+    '@/lib/cfb/chat/context-assembly'
+  ),
+  tryLoadConferenceData: jest.fn((conf: string) =>
+    Promise.resolve({ conf, season: 2025, games: [], teams: [], standings: [], championship: [] })
+  ),
+}));
+
+jest.mock('@/lib/nfl/chat/nfl-context', () => ({
+  ...jest.requireActual<typeof import('@/lib/nfl/chat/nfl-context')>('@/lib/nfl/chat/nfl-context'),
+  loadNflContext: jest.fn().mockResolvedValue('The NFL text'),
+  loadNflSeason: jest.fn(() => Promise.resolve({ games: NFL_SEASON, season: 2026 })),
+}));
+
+const mockAsk = jest.mocked(askFreeModel);
+let lastAddress = 0;
+
+const reply = (rest: Partial<ModelAnswer>): ModelAnswer => ({
+  text: '',
+  toolCalls: [],
+  inputTokens: 0,
+  outputTokens: 0,
+  ...rest,
+});
+
+const callTool = (name: string, input: string): ModelAnswer =>
+  reply({ toolCalls: [{ id: 'call-1', type: 'function', function: { name, arguments: input } }] });
+
+const team = (id: number, school: string, conference: string) => ({
+  id,
+  school,
+  conference,
+  mascot: null,
+  abbreviation: school.slice(0, 4).toUpperCase(),
+  alternateNames: [],
+});
+
+const ask = async (message: string, conferenceHint?: string) => {
+  lastAddress += 1;
+  const response = await POST(
+    new NextRequest('https://example.com/api/chat', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': `203.0.113.${lastAddress}` },
+      body: JSON.stringify({ message, conferenceHint }),
+    })
+  );
+  const body = await response.text();
+  return body
+    .split('\n\n')
+    .filter(Boolean)
+    .map((event) => JSON.parse(event.replace('data: ', '')));
+};
+
+const getQuestionSent = () => String(mockAsk.mock.calls[0][0].at(-1)?.content);
+const getLoadedConferences = () =>
+  jest.mocked(tryLoadConferenceData).mock.calls.map(([conf]) => conf);
+
+describe('POST /api/chat', () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = {
+      ...originalEnv,
+      VERCEL_ENV: 'production',
+      CHAT_IDENTITY_SECRET: 'test-secret',
+    };
+    jest
+      .mocked(getTeamMatcher)
+      .mockResolvedValue(
+        createTeamMatcher([team(1, 'Alabama', 'SEC'), team(2, 'Ohio State', 'Big Ten')])
+      );
+    mockAsk.mockReset().mockResolvedValue(reply({ text: 'Alabama leads.' }));
+  });
+
+  afterAll(() => {
+    process.env = originalEnv;
+  });
+
+  it('sends the answer, then what is left of the free messages', async () => {
+    expect(await ask('Who leads?', 'sec')).toEqual([
+      { type: 'delta', text: 'Alabama leads.' },
+      {
+        type: 'done',
+        usage: { freeRemaining: 7, creditsRemaining: 0, source: 'free' },
+      },
+    ]);
+  });
+
+  it.each([
+    ['the conference of the page', 'Who leads?', 'mac', ['mac']],
+    ['the conference it names, over the page', 'Who won the Big 12?', 'sec', ['big12']],
+    ['the conference of the team it names', 'How did Ohio State do?', undefined, ['b1g']],
+    ['no conference for an NFL question', 'Who are the NFC wild cards?', undefined, []],
+  ])('loads %s', async (_name, message, page, conferences) => {
+    await ask(message, page);
+
+    expect(getLoadedConferences()).toEqual(conferences);
+  });
+
+  it.each([
+    ['on the NFL page', 'Who has the 1 seed?', 'NFL', true],
+    ['for an NFL question on a college page', 'Did the Bills clinch?', 'sec', true],
+    ['for no other question', 'Who leads?', 'sec', false],
+  ])('gives the model the NFL standings %s', async (_name, message, page, expected) => {
+    await ask(message, page);
+
+    expect(getQuestionSent().includes('The NFL text')).toBe(expected);
+  });
+
+  it.each([
+    ['What if Alabama loses to Auburn?', 'sec', 'simulate_scenario'],
+    ['If Alabama wins out, are they in?', 'sec', 'simulate_scenario'],
+    ['What if the Bills lose out?', 'sec', 'simulate_nfl_scenario'],
+    ['What if Buffalo loses?', 'NFL', 'simulate_nfl_scenario'],
+    ['Who leads?', 'sec', undefined],
+    ['What if Yale beats Harvard?', undefined, undefined],
+  ])('makes the model run the simulator for %s', async (message, page, tool) => {
+    await ask(message, page);
+
+    expect(mockAsk.mock.calls[0][2]).toBe(tool);
+  });
+
+  it('gives the model the result of the NFL scenario it asks for', async () => {
+    mockAsk.mockResolvedValueOnce(
+      callTool('simulate_nfl_scenario', '{"scenario":"team_loses_out","team":"Bills"}')
+    );
+
+    const events = await ask('What if the Bills lose out?', 'NFL');
+
+    expect(events.slice(0, 3)).toEqual([
+      { type: 'delta', text: 'Running that simulation...' },
+      { type: 'break' },
+      { type: 'delta', text: 'Alabama leads.' },
+    ]);
+    expect(mockAsk.mock.calls[1][0].at(-1)).toEqual({
+      role: 'tool',
+      tool_call_id: 'call-1',
+      content: expect.stringContaining('the Buffalo Bills finish 3-1'),
+    });
+  });
+
+  it('gives the model the standings of the league it asks for', async () => {
+    mockAsk.mockResolvedValueOnce(callTool('get_standings', '{"league":"acc"}'));
+
+    await ask('Who leads?', 'sec');
+
+    expect(getLoadedConferences()).toEqual(['sec', 'acc']);
+  });
+
+  it('asks again when the arguments of a lookup cannot be read', async () => {
+    mockAsk.mockResolvedValueOnce(callTool('get_standings', '{"league"'));
+
+    await ask('Who leads?', 'sec');
+
+    expect(mockAsk.mock.calls[1][0].at(-1)?.content).toBe(
+      'The arguments were not valid JSON. Call the tool again with valid JSON.'
+    );
+  });
+
+  it('stops offering lookups after four rounds', async () => {
+    mockAsk.mockImplementation((_messages, tools) =>
+      Promise.resolve(
+        tools.length > 0
+          ? callTool('get_standings', '{"league":"none"}')
+          : reply({ text: 'All I have.' })
+      )
+    );
+
+    const events = await ask('Who leads?', 'sec');
+
+    expect([mockAsk.mock.calls.length, events.at(-2)]).toEqual([
+      5,
+      { type: 'delta', text: 'All I have.' },
+    ]);
+  });
+
+  it.each([
+    ['is resting', new ModelsRestingError(60), 'resting'],
+    ['failed', new Error('secret provider words'), 'error'],
+  ])('says only that the chat %s and gives the message back', async (_name, error, type) => {
+    mockAsk.mockRejectedValue(error);
+
+    expect(await ask('Who leads?', 'sec')).toEqual([{ type }]);
+    expect(refundUsage).toHaveBeenCalledWith(expect.any(String), 'free');
+  });
+
+  it('logs an answer that fails partway once, with none of the question', async () => {
+    const failure = new Error('The connection dropped');
+    mockAsk.mockRejectedValue(failure);
+
+    await ask('Who leads?', 'sec');
+
+    expect(jest.mocked(logError).mock.calls).toEqual([
+      [failure, { endpoint: '/api/chat', action: 'chat-answer' }],
+    ]);
+  });
+});

@@ -1,0 +1,145 @@
+import type { Game } from 'cfbd';
+import { getGames, getTeams } from '@/lib/cfb/cfbd-cached';
+import {
+  formatConferenceContext,
+  resolveConferenceFromMessage,
+  tryLoadConferenceData,
+} from '@/lib/cfb/chat/context-assembly';
+import { createMockGame, createMockTeam } from '../../../mocks/cfbd-rest-client';
+
+jest.mock('@/lib/cfb/cfbd-cached', () => ({ getGames: jest.fn(), getTeams: jest.fn() }));
+
+jest.mock('@/lib/cfb/helpers/get-default-season-cfbd', () => ({
+  getDefaultSeasonFromCfbd: jest.fn().mockResolvedValue(2025),
+}));
+
+jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
+
+const TEAMS = [
+  createMockTeam(),
+  createMockTeam({ id: 2335, school: 'Auburn', abbreviation: 'AUB' }),
+  createMockTeam({ id: 61, school: 'Georgia', abbreviation: 'UGA' }),
+];
+const [ALABAMA, AUBURN, GEORGIA] = TEAMS;
+
+const makeGame = (
+  id: number,
+  [away, awayPoints]: [typeof ALABAMA, number | null],
+  [home, homePoints]: [typeof ALABAMA, number | null],
+  rest: Partial<Game> = {}
+): Game =>
+  createMockGame({
+    id,
+    week: id,
+    homeId: home.id,
+    homeTeam: home.school,
+    homePoints,
+    awayId: away.id,
+    awayTeam: away.school,
+    awayPoints,
+    completed: homePoints !== null,
+    ...rest,
+  });
+
+const PLAYED = [
+  makeGame(1, [ALABAMA, 24], [GEORGIA, 21]),
+  makeGame(2, [AUBURN, 10], [ALABAMA, 20]),
+  makeGame(3, [GEORGIA, 30], [AUBURN, 3]),
+  makeGame(4, [createMockTeam({ id: 52, school: 'Florida State' }), 31], [ALABAMA, 17], {
+    conferenceGame: false,
+  }),
+];
+
+const describeSeason = async (games: Game[]): Promise<string> => {
+  jest.mocked(getTeams).mockResolvedValue({ SEC: TEAMS });
+  jest.mocked(getGames).mockResolvedValue(games);
+  const data = await tryLoadConferenceData('sec');
+  if (!data) throw new Error('The conference did not load');
+  return formatConferenceContext(data);
+};
+
+describe('formatConferenceContext', () => {
+  it('gives a team its overall and conference records, last result and games left', async () => {
+    expect(await describeSeason(PLAYED)).toContain(
+      '\n1. Alabama: 2-1 overall, 2-0 in the conference. '
+    );
+  });
+
+  it('counts a loss outside the conference as the last game', async () => {
+    expect(await describeSeason(PLAYED)).toContain(
+      'Last game: lost to Florida State 31-17 (week 4, at Alabama). No games left.'
+    );
+  });
+
+  it('names the two teams the tiebreakers send to the championship game', async () => {
+    expect(await describeSeason(PLAYED)).toContain(
+      'The tiebreakers send Alabama and Georgia to the championship game, as of the games played.'
+    );
+  });
+
+  it('keeps the first place of a team that loses the championship game', async () => {
+    const title = makeGame(15, [GEORGIA, 28], [ALABAMA, 7], { notes: 'SEC Championship' });
+    const text = await describeSeason([...PLAYED, title]);
+    expect([
+      text.includes('First in the standings: Alabama.'),
+      text.includes('Championship game: Georgia beat Alabama 28-7, final.'),
+    ]).toEqual([true, true]);
+  });
+
+  it('says a championship game that is set has not been played', async () => {
+    const title = makeGame(15, [GEORGIA, null], [ALABAMA, null], {
+      notes: 'SEC Championship',
+      startDate: '2999-12-06T20:00:00Z',
+    });
+    expect(await describeSeason([...PLAYED, title])).toContain(
+      'Championship game: Georgia at Alabama, not played yet.'
+    );
+  });
+
+  it('lists only the next week that has games left', async () => {
+    const later = { startDate: '2999-10-01T20:00:00Z' };
+    const text = await describeSeason([
+      ...PLAYED,
+      makeGame(6, [ALABAMA, null], [AUBURN, null], later),
+      makeGame(7, [AUBURN, null], [GEORGIA, null], later),
+    ]);
+    expect(text).toContain('Next games:\nWeek 6: Alabama at Auburn\n\n');
+  });
+
+  it('gives no result for a game that has kicked off', async () => {
+    const text = await describeSeason([
+      ...PLAYED,
+      makeGame(5, [ALABAMA, null], [AUBURN, null], { startDate: '2025-10-01T20:00:00Z' }),
+    ]);
+    expect(text).toContain(
+      'Being played now, not final:\nAlabama and Auburn have kicked off and the score is not in yet (week 5, at Auburn)'
+    );
+  });
+
+  it('puts nobody first before the first conference game', async () => {
+    const text = await describeSeason([PLAYED[3], makeGame(5, [ALABAMA, null], [AUBURN, null])]);
+    expect([
+      text.includes('No conference game has been played yet, so nobody leads.'),
+      text.includes('First in the standings'),
+      text.includes('\nAlabama: 0-1 overall, 0-0 in the conference.'),
+    ]).toEqual([true, false, true]);
+  });
+
+  it('says so when no conference game is scheduled', async () => {
+    expect(await describeSeason([])).toContain(
+      'No conference games have been scheduled yet for this season.'
+    );
+  });
+});
+
+describe('resolveConferenceFromMessage', () => {
+  it.each([
+    ['Who played in the Big 12 championship?', 'big12'],
+    ['who won the big ten', 'b1g'],
+    ['Is the ACC any good?', 'acc'],
+    ['Who has the 1 seed in the NFC?', null],
+    ['What a spectacular second half', null],
+  ])('reads %s as %s', (message, conf) => {
+    expect(resolveConferenceFromMessage(message)).toBe(conf);
+  });
+});

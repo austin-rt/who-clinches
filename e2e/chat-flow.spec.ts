@@ -24,6 +24,43 @@ test('chat drawer opens, sends message, streams response, and closes', async ({ 
   await expect(drawer).not.toBeVisible();
 });
 
+test('a resting chat says so, and the next question gets its answer', async ({ page }) => {
+  let resting = true;
+  await page.route('**/api/chat', (route) =>
+    resting
+      ? route.fulfill({ status: 503, json: { error: 'provider_limit', retryAfter: 60 } })
+      : route.fulfill({
+          contentType: 'text/event-stream',
+          body: [
+            { type: 'delta', text: 'Checking the standings...' },
+            { type: 'break' },
+            { type: 'delta', text: 'Georgia leads the SEC.' },
+            { type: 'done' },
+          ]
+            .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+            .join(''),
+        })
+  );
+  await page.goto('/cfb/sec', { waitUntil: 'load' });
+  const searchBar = page.getByTestId('chat-trigger');
+  await searchBar.fill('Who leads the SEC?');
+  await searchBar.press('Enter');
+
+  const notice = page.getByTestId('provider-limit-notice');
+  await expect(notice).toContainText('The chat is resting.');
+
+  resting = false;
+  const drawer = page.getByRole('dialog', { name: 'Chat' });
+  const input = drawer.getByTestId('chat-input');
+  await input.fill('And now?');
+  await input.press('Enter');
+
+  await expect(drawer.locator('.chat-start .chat-bubble-received').last()).toHaveText(
+    'Georgia leads the SEC.'
+  );
+  await expect(notice).not.toBeVisible();
+});
+
 test('open chat drawer locks background scroll on mobile and restores position on close', async ({
   page,
 }) => {

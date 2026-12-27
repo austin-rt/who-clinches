@@ -1,0 +1,122 @@
+/**
+ * @jest-environment jsdom
+ */
+import { TextDecoder, TextEncoder } from 'node:util';
+import { useState } from 'react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ChatMessage } from '@/app/components/Chat/ChatDrawer';
+import { useChatStream } from '@/app/components/Chat/hooks/useChatStream';
+
+const mockDispatch = jest.fn();
+jest.mock('@/app/store/hooks', () => ({
+  useAppDispatch: () => mockDispatch,
+  useAppSelector: () => 2025,
+}));
+
+const encode = (event: object) => new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
+
+Object.assign(globalThis, { TextDecoder });
+
+const originalFetch = globalThis.fetch;
+
+const openChat = () => {
+  const chunks: Array<(chunk: { done: boolean; value?: Uint8Array }) => void> = [];
+  globalThis.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    body: { getReader: () => ({ read: () => new Promise((resolve) => chunks.push(resolve)) }) },
+  });
+  const { result } = renderHook(() => {
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
+    return { messages, ...useChatStream({ messages, setMessages, sessionId: 'session-1' }) };
+  });
+  act(() => void result.current.sendMessage('Who leads?'));
+
+  const read = async () => {
+    await waitFor(() => expect(chunks).toHaveLength(1));
+    return chunks.pop()!;
+  };
+  return {
+    result,
+    receive: async (event: object) => {
+      const resolve = await read();
+      await act(async () => {
+        resolve({ done: false, value: encode(event) });
+        await Promise.resolve();
+      });
+    },
+    end: async () => {
+      const resolve = await read();
+      await act(async () => {
+        resolve({ done: true });
+        await Promise.resolve();
+      });
+    },
+    getTexts: () => result.current.messages.map((m) => m.content),
+  };
+};
+
+describe('useChatStream', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it('shows the typing dots and no empty bubble until the first text', async () => {
+    const { result, receive, end, getTexts } = openChat();
+    const waiting = [result.current.showTyping, getTexts()];
+
+    await receive({ type: 'delta', text: 'Alabama' });
+
+    expect(waiting).toEqual([true, ['Who leads?']]);
+    expect([result.current.showTyping, getTexts()]).toEqual([false, ['Who leads?', 'Alabama']]);
+    await end();
+  });
+
+  it('adds later text to the same bubble, and starts a new one after a break', async () => {
+    const { receive, end, getTexts } = openChat();
+
+    await receive({ type: 'delta', text: 'Looking' });
+    await receive({ type: 'delta', text: ' that up...' });
+    await receive({ type: 'break' });
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await receive({ type: 'delta', text: 'Alabama leads.' });
+    await end();
+
+    expect(getTexts()).toEqual(['Who leads?', 'Looking that up...', 'Alabama leads.']);
+  });
+
+  it('says the chat is resting with no error in the chat', async () => {
+    const { result, receive, getTexts } = openChat();
+
+    await receive({ type: 'resting' });
+
+    await waitFor(() => expect(result.current.isStreaming).toBe(false));
+    expect([result.current.providerLimit, result.current.showTyping, getTexts()]).toEqual([
+      true,
+      false,
+      ['Who leads?'],
+    ]);
+  });
+
+  it('clears the resting notice when another message is sent', async () => {
+    const { result, receive, end } = openChat();
+    await receive({ type: 'resting' });
+    await waitFor(() => expect(result.current.isStreaming).toBe(false));
+
+    act(() => void result.current.sendMessage('And now?'));
+
+    expect(result.current.providerLimit).toBe(false);
+    await end();
+  });
+
+  it('asks for another try when the answer fails', async () => {
+    const { result, receive, getTexts } = openChat();
+
+    await receive({ type: 'error' });
+
+    await waitFor(() => expect(result.current.isStreaming).toBe(false));
+    expect(getTexts()).toEqual(['Who leads?', 'Sorry, something went wrong. Try again.']);
+  });
+});

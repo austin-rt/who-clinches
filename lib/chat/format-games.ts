@@ -1,0 +1,87 @@
+import type { Game, GameTeam } from '@/lib/types';
+
+type GetName = (side: GameTeam) => string;
+
+export const formatWeeks = <G extends Game>(
+  games: G[],
+  formatGame: (game: G) => string
+): string => {
+  const weeks = new Map<number | null, string[]>();
+  for (const game of games) {
+    weeks.set(game.week, [...(weeks.get(game.week) ?? []), formatGame(game)]);
+  }
+  return [...weeks].map(([week, lines]) => `Week ${week}: ${lines.join(', ')}`).join('\n');
+};
+
+export const isChampionship = (game: Game): boolean =>
+  !!game.notes?.toLowerCase().includes('championship');
+
+const isPlaying = (game: Game, teamId: string): boolean =>
+  game.home.teamId === teamId || game.away.teamId === teamId;
+
+const describeOpponent = (game: Game, teamId: string, getName: GetName): string =>
+  game.home.teamId === teamId
+    ? `against ${getName(game.away)}`
+    : `${game.neutralSite ? 'against' : 'at'} ${getName(game.home)}`;
+
+const describePlace = (game: Game, getName: GetName): string => {
+  if (isChampionship(game)) return 'championship game';
+  return `week ${game.week}, ${game.neutralSite ? 'neutral site' : `at ${getName(game.home)}`}`;
+};
+
+const describeGame = (game: Game, teamId: string, getName: GetName): string => {
+  const [own, other] =
+    game.home.teamId === teamId ? [game.home, game.away] : [game.away, game.home];
+  const [scored, allowed] = [own.score ?? 0, other.score ?? 0];
+  const score = `${Math.max(scored, allowed)}-${Math.min(scored, allowed)}`;
+  let result = 'tied';
+  if (scored !== allowed) result = scored > allowed ? 'beat' : 'lost to';
+  return `${result} ${getName(other)} ${score} (${describePlace(game, getName)})`;
+};
+
+const getPlayed = (games: Game[], teamId: string): Game[] =>
+  games.filter((g) => g.completed && isPlaying(g, teamId));
+
+export const formatLastGame = (games: Game[], teamId: string, getName: GetName): string => {
+  const last = getPlayed(games, teamId).at(-1);
+  return last ? describeGame(last, teamId, getName) : 'none played yet';
+};
+
+export const formatResults = (games: Game[], teamId: string, getName: GetName): string =>
+  getPlayed(games, teamId)
+    .map((game) => describeGame(game, teamId, getName))
+    .join(', ');
+
+export const formatLiveGame = (game: Game, getName: GetName): string => {
+  if (game.home.score === null || game.away.score === null) {
+    return `${getName(game.away)} and ${getName(game.home)} have kicked off and the score is not in yet (${describePlace(game, getName)})`;
+  }
+  const [ahead, behind] =
+    game.home.score >= game.away.score ? [game.home, game.away] : [game.away, game.home];
+  const score = `${ahead.score}-${behind.score}`;
+  const state =
+    ahead.score === behind.score
+      ? `${getName(ahead)} and ${getName(behind)} are level at ${score}`
+      : `${getName(ahead)} lead ${getName(behind)} ${score}`;
+  return `${state} and are still playing (${describePlace(game, getName)})`;
+};
+
+export const formatGamesLeft = (games: Game[], teamId: string, getName: GetName): string => {
+  const open = games.filter((g) => !g.completed && isPlaying(g, teamId));
+  const live = open.find((g) => g.state === 'in');
+  const left = open.filter((g) => g !== live);
+  const list = left.map((g) => `week ${g.week} ${describeOpponent(g, teamId, getName)}`);
+  const after = live ? ' after that' : '';
+  return (
+    (live ? `Right now ${formatLiveGame(live, getName)}. ` : '') +
+    (left.length > 0 ? `${left.length} left${after}: ${list.join(', ')}` : `No games left${after}`)
+  );
+};
+
+export const formatResult = (game: Game, getName: GetName): string => {
+  const [winner, loser] =
+    (game.home.score ?? 0) >= (game.away.score ?? 0)
+      ? [game.home, game.away]
+      : [game.away, game.home];
+  return `${getName(winner)} beat ${getName(loser)} ${winner.score ?? 0}-${loser.score ?? 0}`;
+};

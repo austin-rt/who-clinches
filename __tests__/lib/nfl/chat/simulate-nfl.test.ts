@@ -1,0 +1,74 @@
+import { simulateNflScenario, type NflScenario } from '@/lib/nfl/chat/simulate-nfl';
+import { makeNflGame, NFL_SEASON } from './nfl-games';
+
+const simulate = (scenario: NflScenario) => simulateNflScenario(scenario, NFL_SEASON, 2026);
+const pick = (winner: string, week?: number, home_team = 'Patriots', away_team = 'Bills') =>
+  simulate({ scenario: 'custom', overrides: [{ home_team, away_team, winner, week }] });
+
+describe('simulateNflScenario', () => {
+  it('gives a team that loses out its record and its place', () => {
+    expect(simulate({ scenario: 'team_loses_out', team: 'Buffalo' })).toContain(
+      'If the favorites win the other games left, the Buffalo Bills finish 3-1, win the AFC East and are the 1 seed in the AFC.'
+    );
+  });
+
+  it('gives a team that wins out the game it is losing now', () => {
+    expect(simulate({ scenario: 'team_wins_out', team: 'Jets' })).toContain(
+      'the New York Jets finish 1-1, '
+    );
+  });
+
+  it('gives a wild card its seed', () => {
+    expect(simulate({ scenario: 'team_wins_out', team: 'NE' })).toContain(
+      'the New England Patriots finish 2-1, get a wild card and are the 5 seed in the AFC.'
+    );
+  });
+
+  it('takes the game still to be played when two teams meet twice', () => {
+    expect(pick('Patriots')).toContain('the Buffalo Bills finish 3-1, ');
+  });
+
+  it('takes the game of the week it is given, played or not', () => {
+    expect(pick('Patriots', 2)).toContain('the New England Patriots finish 2-1, ');
+  });
+
+  it.each([
+    [
+      'a team that is not in the NFL',
+      { scenario: 'team_wins_out', team: 'Alabama' },
+      '"Alabama" is not an NFL team. Nothing was simulated.',
+    ],
+    [
+      'a city with two teams',
+      { scenario: 'team_wins_out', team: 'New York' },
+      '"New York" is not an NFL team. Nothing was simulated.',
+    ],
+    [
+      'no team at all',
+      { scenario: 'team_wins_out' },
+      '"" is not an NFL team. Nothing was simulated.',
+    ],
+    ['nothing to change', { scenario: 'custom' }, 'Nothing was simulated.'],
+  ])('simulates nothing for %s', (_name, scenario, expected) => {
+    expect(simulate(scenario)).toBe(expected);
+  });
+
+  it('simulates nothing for two teams that do not meet', () => {
+    expect(pick('Bills', undefined, 'Bears')).toBe(
+      'The Bears and the Bills do not play each other this season. Nothing was simulated.'
+    );
+  });
+
+  it('simulates nothing for a winner that is not in the game', () => {
+    expect(pick('Bears')).toBe(
+      'Could not read Bears winning Bills at Patriots. Nothing was simulated.'
+    );
+  });
+
+  it('says so for a team with no games left', () => {
+    const played = [makeNflGame(1, ['MIA', 10], ['BUF', 30])];
+    expect(simulateNflScenario({ scenario: 'team_wins_out', team: 'Bills' }, played, 2026)).toBe(
+      'The Bills have no games left. Nothing was simulated.'
+    );
+  });
+});

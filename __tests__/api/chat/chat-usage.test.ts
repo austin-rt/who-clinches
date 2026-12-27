@@ -5,7 +5,7 @@ import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/fre
 const mockUpsert = jest.fn();
 const mockUpdate = jest.fn();
 const mockTake = jest.fn();
-const mockStream = jest.fn();
+const mockModelFetch = jest.fn();
 const mockFindConfig = jest.fn();
 const mockEvalsha = jest.fn();
 const mockGetSeason = jest.fn();
@@ -35,13 +35,6 @@ jest.mock('@/lib/redis', () => ({
 
 jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
 
-jest.mock('@anthropic-ai/sdk', () => ({
-  __esModule: true,
-  default: class {
-    messages = { stream: mockStream };
-  },
-}));
-
 const TOKEN = 'test-token';
 
 const makeRequest = (query: string, address: string) =>
@@ -56,10 +49,12 @@ describe('POST /api/chat with the free messages used up', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    globalThis.fetch = mockModelFetch;
     process.env = {
       ...originalEnv,
       VERCEL_ENV: 'production',
       CHAT_IDENTITY_SECRET: 'test-secret',
+      NVIDIA_API_KEY: 'made-up-nvidia-key',
       VERCEL_AUTOMATION_BYPASS_SECRET: TOKEN,
     };
     mockTake.mockResolvedValue([]);
@@ -83,7 +78,7 @@ describe('POST /api/chat with the free messages used up', () => {
 
     expect(response.status).toBe(429);
     expect((await response.json()).error).toBe('window_limit');
-    expect(mockStream).not.toHaveBeenCalled();
+    expect(mockModelFetch).not.toHaveBeenCalled();
   });
 
   it.each([

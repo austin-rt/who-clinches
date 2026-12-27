@@ -33,12 +33,12 @@ describe('ChatFooter', () => {
 
   it('renders provider limit notice when providerLimit is true', () => {
     render(<ChatFooter {...baseProps} providerLimit={true} />);
-    expect(screen.getByText(/temporarily unavailable/)).toBeInTheDocument();
+    expect(screen.getByText(/The chat is resting/)).toBeInTheDocument();
   });
 
   it('hides provider limit notice when providerLimit is false', () => {
     const { container } = render(<ChatFooter {...baseProps} />);
-    expect(container.textContent).not.toContain('temporarily unavailable');
+    expect(container.textContent).not.toContain('resting');
   });
 
   it('renders rate limit section with sign-in form when windowResetsAt is set and no email', () => {

@@ -43,8 +43,9 @@ export const useChatStream = ({
       setIsStreaming(true);
       onMessageSent?.();
       setShowTyping(true);
+      setProviderLimit(false);
 
-      let assistantId = `assistant-${Date.now()}`;
+      let assistantId = '';
 
       const doFetch = async (): Promise<void> => {
         const controller = new AbortController();
@@ -101,15 +102,12 @@ export const useChatStream = ({
           throw new Error(body.error ?? 'Something went wrong');
         }
 
-        setShowTyping(false);
-        setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
-
         const reader = res.body?.getReader();
         if (!reader) throw new Error('No response stream');
 
         const decoder = new TextDecoder();
         let buffer = '';
-        let needsNewBubble = false;
+        let needsNewBubble = true;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -153,8 +151,11 @@ export const useChatStream = ({
                   })
                 );
               }
+            } else if (data.type === 'resting') {
+              setProviderLimit(true);
+              throw new Error('__provider_limit__');
             } else if (data.type === 'error') {
-              throw new Error(data.error);
+              throw new Error('The answer failed');
             }
           }
         }

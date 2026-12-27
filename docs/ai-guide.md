@@ -20,7 +20,8 @@ College football tiebreaker simulation app. Read the code for implementation det
 - **Same-origin check**: `/api` requests are checked in middleware, not route handlers, in production/preview. A request from outside a browser needs an `Origin` header that matches the host. Webhook and cron routes are exempt.
 - **Chat credits**: A free message needs room in two 4-hour windows: one per signed cookie (database) and one per IP address (Redis, deployed environments only). Both numbers are in `lib/chat/free-limits.ts`. Credits drain once either window is used up. The admin "Rate Limiting" switch turns off the per-cookie window only.
 - **CFBD chat tool**: AI can call any CFBD endpoint except a small denylist. Live-data endpoints skip Redis cache for the current season only.
-- **Season phase in chat**: System prompt includes explicit season phase (preseason/regular/postseason + current week) so the AI doesn't confuse preseason 0-0 standings with mid-season data.
+- **Chat models**: `lib/chat/free-models.ts` asks a free model on NVIDIA or Cloudflare Workers AI, picked at random for each call. When one refuses, the other answers, and the one that refused rests (Redis key `chat:rest:<provider>`). When both rest, the chat answers 503 `provider_limit` before it counts a message. No paid model is called, so neither account may have a payment method.
+- **Chat data**: Every question carries the site's own standings, tiebreaker results and scores for its league, from `lib/cfb/chat/context-assembly.ts` and `lib/nfl/chat/nfl-context.ts`. The model gets any other league with the `get_standings` tool. A "what if" question must call the simulator first, `simulate_scenario` for college and `simulate_nfl_scenario` for the NFL. The small free models misread anything they have to work out, so that text states each answer outright, such as a team's last game and games left.
 - **RAG cron dedup**: Monthly cron refreshes static CFBD sources. Hash comparison skips Voyage embedding when data is unchanged.
 
 ## Environments
@@ -46,7 +47,9 @@ Cookie/query-param approaches fail because Vercel redirects server-side before c
 | Variable                          | Required           | Description                                                                                            |
 | --------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------ |
 | `CFBD_API_KEY`                    | Yes                | Comma-separated pool for local rotation. Preview and production: one Tier 3 key                        |
-| `ANTHROPIC_API_KEY`               | Yes                | Haiku 4.5 for AI chat                                                                                  |
+| `NVIDIA_API_KEY`                  | For AI chat        | Free chat models. Either provider alone runs the chat                                                  |
+| `CLOUDFLARE_AI_TOKEN`             | For AI chat        | Free chat models on Workers AI, on an account on the Workers free plan                                 |
+| `CLOUDFLARE_ACCOUNT_ID`           | For AI chat        | The account of the token above                                                                         |
 | `UPSTASH_REDIS_REST_URL`          | No                 | Always-on in production; toggleable via admin in dev/preview                                           |
 | `UPSTASH_REDIS_REST_TOKEN`        | No                 | Paired with above                                                                                      |
 | `DATABASE_URL`                    | Yes (prod/preview) | Neon pooled PostgreSQL URL for Prisma                                                                  |

@@ -1,0 +1,97 @@
+import { NFL_TEAMS, type NflTeamMeta } from '@/lib/nfl/constants';
+import { formatProjection } from '@/lib/nfl/chat/nfl-context';
+import { runNflSimulation, type NflOverride } from '@/lib/nfl/runNflSimulation';
+import { formatRecord } from '@/lib/nfl/tiebreaker-rules/helpers';
+import type { NflGame } from '@/lib/nfl/types';
+
+export interface NflScenario {
+  scenario?: string;
+  team?: string;
+  overrides?: Array<{ home_team?: string; away_team?: string; winner?: string; week?: number }>;
+}
+
+const findTeam = (query = ''): NflTeamMeta | undefined => {
+  const text = query.trim().toLowerCase();
+  const named = NFL_TEAMS.find(
+    (t) => text.includes(t.name.toLowerCase()) || text === t.abbrev.toLowerCase()
+  );
+  if (named) return named;
+  const fromCity = NFL_TEAMS.filter((t) => t.displayName.toLowerCase().startsWith(text));
+  return fromCity.length === 1 ? fromCity[0] : undefined;
+};
+
+const hasTeam = (game: NflGame, team: NflTeamMeta): boolean =>
+  [game.home.teamId, game.away.teamId].includes(team.espnId);
+
+const pickHomeWin = (homeWins: boolean): NflOverride =>
+  homeWins ? { homeScore: 1, awayScore: 0 } : { homeScore: 0, awayScore: 1 };
+
+export const simulateNflScenario = (
+  { scenario, team: teamName, overrides: picks = [] }: NflScenario,
+  games: NflGame[],
+  season: number
+): string => {
+  const overrides: Record<string, NflOverride> = {};
+  const subjects = new Set<NflTeamMeta>();
+  const problems: string[] = [];
+
+  if (scenario === 'team_wins_out' || scenario === 'team_loses_out') {
+    const team = findTeam(teamName);
+    if (!team) return `"${teamName ?? ''}" is not an NFL team. Nothing was simulated.`;
+    subjects.add(team);
+    for (const game of games.filter((g) => !g.completed && hasTeam(g, team))) {
+      const isHome = game.home.teamId === team.espnId;
+      overrides[game.id] = pickHomeWin(isHome === (scenario === 'team_wins_out'));
+    }
+    if (Object.keys(overrides).length === 0) problems.push(`The ${team.name} have no games left.`);
+  }
+
+  for (const pick of picks) {
+    const [home, away, winner] = [pick.home_team, pick.away_team, pick.winner].map(findTeam);
+    if (!home || !away || !winner || ![home, away].includes(winner)) {
+      problems.push(
+        `Could not read ${pick.winner} winning ${pick.away_team} at ${pick.home_team}.`
+      );
+      continue;
+    }
+    const closeness = (g: NflGame) =>
+      (g.week === pick.week ? 4 : 0) +
+      (g.completed ? 0 : 2) +
+      (g.home.teamId === home.espnId ? 1 : 0);
+    const [game] = games
+      .filter((g) => hasTeam(g, home) && hasTeam(g, away))
+      .sort((a, b) => closeness(b) - closeness(a));
+    if (!game) {
+      problems.push(`The ${home.name} and the ${away.name} do not play each other this season.`);
+      continue;
+    }
+    overrides[game.id] = pickHomeWin(game.home.teamId === winner.espnId);
+    subjects.add(home).add(away);
+  }
+
+  if (Object.keys(overrides).length === 0) {
+    return [...problems, 'Nothing was simulated.'].join(' ');
+  }
+
+  const { bracket, divisionStandings } = runNflSimulation(games, season, overrides);
+  const entries = Object.values(divisionStandings).flat();
+  const seeded = [...bracket.afc, ...bracket.nfc];
+  const outcomes = [...subjects].flatMap(({ espnId, displayName, conference }) => {
+    const entry = entries.find((e) => e.teamId === espnId);
+    const seed = seeded.find((e) => e.teamId === espnId);
+    if (!entry) return [];
+    const ending = seed
+      ? `${seed.isDivisionWinner ? `win the ${seed.division}` : 'get a wild card'} and are the ${seed.seed} seed in the ${conference}`
+      : 'miss the playoffs';
+    return [
+      `If the favorites win the other games left, the ${displayName} finish ${formatRecord(entry.record)}, ${ending}.`,
+    ];
+  });
+
+  return [
+    ...problems,
+    ...outcomes,
+    `AFC seeds in that case: ${formatProjection(bracket.afc)}`,
+    `NFC seeds in that case: ${formatProjection(bracket.nfc)}`,
+  ].join('\n');
+};
