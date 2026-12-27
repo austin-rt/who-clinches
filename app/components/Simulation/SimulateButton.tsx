@@ -37,7 +37,7 @@ const SimulateButton = ({ games, teams, dataLoading, onSimulateComplete }: Simul
     result: SimulateResponse;
   } | null>(null);
 
-  if (!isValidSport(sportParam) || !isValidConference(confParam)) {
+  if (!isValidSport(sportParam) || !isValidConference(confParam, sportParam)) {
     return null;
   }
 
@@ -98,7 +98,7 @@ const SimulateButton = ({ games, teams, dataLoading, onSimulateComplete }: Simul
       onClick={handleSimulate}
       disabled={dataLoading || season === null || games.length === 0 || teams.length === 0}
       loading={isLoading}
-      className="w-1/2 text-xs sm:w-fit"
+      className="w-[calc(50%-0.5rem)] text-xs sm:w-fit"
     >
       Simulate {conf.toUpperCase()}
     </Button>

@@ -32,7 +32,7 @@ const TeamRow = ({ entry, side }: { entry: NflStandingEntry; side: 'left' | 'rig
         alt={entry.displayName}
         width={24}
         height={24}
-        className="h-6 w-6 object-contain"
+        className="h-7 w-7 rounded-full bg-white object-contain p-1"
         unoptimized
       />
       <span className={`flex-1 text-sm font-semibold ${side === 'right' ? 'text-right' : ''}`}>
@@ -79,7 +79,7 @@ const ByeCard = ({ entry, side }: { entry: NflStandingEntry; side: 'left' | 'rig
           alt={entry.displayName}
           width={24}
           height={24}
-          className="h-6 w-6 object-contain"
+          className="h-7 w-7 rounded-full bg-white object-contain p-1"
           unoptimized
         />
         <span className="flex-1 text-sm font-semibold">{entry.abbrev}</span>

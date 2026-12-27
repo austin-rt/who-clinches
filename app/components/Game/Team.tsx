@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import TeamLogo from '@/app/components/Common/TeamLogo';
 import { GameLean } from '@/lib/types';
 
 interface TeamProps {
@@ -14,13 +14,13 @@ const Team = ({ team }: TeamProps) => {
         <span className="self-start text-xxxs font-semibold leading-none">#{team.rank}</span>
       )}
       {team.logo && (
-        <Image
+        <TeamLogo
           data-testid="game-team-logo"
           src={team.logo}
           alt={team.abbrev}
           width={64}
           height={64}
-          className="pointer-events-none h-auto w-full max-w-10 object-contain sm:max-w-16"
+          className="pointer-events-none h-10 w-10 sm:h-16 sm:w-16"
           unoptimized
         />
       )}

@@ -10,17 +10,13 @@ import { CompletedWeeks, RemainingWeeks } from '../Week';
 import CompactWeekGrid from './CompactWeekGrid';
 import { LoadingSpinner } from '../Common';
 
-interface GamesListProps {
-  onReset?: () => void;
-}
-
-const GamesList = ({ onReset }: GamesListProps) => {
+const GamesList = () => {
   const params = useParams();
   const sportParam = params.sport as string;
   const confParam = params.conf as string;
   const { view } = useUIState();
 
-  const isValid = isValidSport(sportParam) && isValidConference(confParam);
+  const isValid = isValidSport(sportParam) && isValidConference(confParam, sportParam);
   const sport = isValid ? (sportParam as SportSlug) : null;
   const conf = isValid ? (confParam as CFBConferenceAbbreviation) : null;
 
@@ -35,20 +31,20 @@ const GamesList = ({ onReset }: GamesListProps) => {
 
   const { completedWeeks, remainingWeeks } = organizeGames(games);
 
-  if (isLoading || isUninitialized) {
-    return (
-      <div className="flex flex-1 items-center justify-center py-8">
-        <LoadingSpinner size="h-12 w-12" />
-      </div>
-    );
-  }
-
   if (isError) {
     return (
       <div className="py-8 text-center">
         <p data-testid="games-error" className="text-base-content/70">
           Error loading games
         </p>
+      </div>
+    );
+  }
+
+  if (isLoading || isUninitialized) {
+    return (
+      <div className="flex flex-1 items-center justify-center py-8">
+        <LoadingSpinner size="h-12 w-12" />
       </div>
     );
   }
@@ -66,19 +62,13 @@ const GamesList = ({ onReset }: GamesListProps) => {
   }
 
   if (view === 'picks') {
-    return (
-      <CompactWeekGrid
-        completedWeeks={completedWeeks}
-        remainingWeeks={remainingWeeks}
-        onReset={onReset}
-      />
-    );
+    return <CompactWeekGrid completedWeeks={completedWeeks} remainingWeeks={remainingWeeks} />;
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <CompletedWeeks weeks={completedWeeks} onReset={onReset} />
-      <RemainingWeeks weeks={remainingWeeks} onReset={onReset} />
+      <CompletedWeeks weeks={completedWeeks} />
+      <RemainingWeeks weeks={remainingWeeks} />
     </div>
   );
 };

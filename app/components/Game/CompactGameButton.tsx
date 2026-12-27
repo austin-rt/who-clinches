@@ -40,7 +40,7 @@ const CompactGameButton = ({ game }: CompactGameButtonProps) => {
   return (
     <div
       data-testid={`game-${game.id}`}
-      className="relative flex w-36 items-center justify-around rounded-lg border border-stroke-alt bg-base-200 px-1 py-1 sm:py-2 dark:bg-base-300"
+      className="relative flex w-full items-center justify-around rounded-lg border border-stroke-alt bg-base-200 px-1 py-1 sm:w-36 sm:py-2 dark:bg-base-300"
     >
       {game.state === 'in' && (
         <span

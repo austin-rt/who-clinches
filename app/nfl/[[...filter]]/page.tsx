@@ -6,15 +6,7 @@ import Link from 'next/link';
 import { IoChatbubblesOutline } from 'react-icons/io5';
 import ChatDrawer from '@/app/components/Chat/ChatDrawer';
 import ChatSearchBar from '@/app/components/Chat/ChatSearchBar';
-import {
-  NFL_DIVISIONS,
-  NFL_CONFERENCE_SLUGS,
-  NFL_TEAM_SLUGS,
-  NFL_TEAM_BY_ESPN_ID,
-  getTeamsInDivision,
-  getTeamsInConference,
-  type NflDivisionId,
-} from '@/lib/nfl/constants';
+import { getTeamsInDivision, getTeamsInConference } from '@/lib/nfl/constants';
 import { useNflGames, useNflSimulate } from '@/app/hooks/useNflGames';
 import { organizeGames } from '@/lib/utils/organizeGames';
 import { useUIState } from '@/app/store/useUI';
@@ -38,31 +30,7 @@ import FilterNav from '../components/FilterNav';
 import NflBracket from '../components/NflBracket';
 import NflDivStandings from '../components/NflDivStandings';
 import PageHeader from '../components/PageHeader';
-
-const parseFilter = (filter?: string[]): FilterScope | null => {
-  if (!filter || filter.length === 0) return { level: 'league' };
-
-  const confSlug = filter[0];
-  const conference = NFL_CONFERENCE_SLUGS[confSlug as keyof typeof NFL_CONFERENCE_SLUGS];
-  if (!conference) return null;
-
-  if (filter.length === 1) return { level: 'conference', conference };
-
-  const divName = filter[1];
-  const divisionId =
-    `${conference} ${divName.charAt(0).toUpperCase() + divName.slice(1)}` as NflDivisionId;
-  if (!NFL_DIVISIONS.includes(divisionId)) return null;
-
-  if (filter.length === 2) return { level: 'division', conference, division: divName, divisionId };
-
-  const teamSlug = filter[2];
-  const teamId = NFL_TEAM_SLUGS[teamSlug];
-  if (!teamId) return null;
-  const team = NFL_TEAM_BY_ESPN_ID.get(teamId);
-  if (!team || team.divisionId !== divisionId) return null;
-
-  return { level: 'team', conference, division: divName, divisionId, team };
-};
+import { parseFilter } from '../utils';
 
 const filterGames = (games: GameLean[], scope: FilterScope): GameLean[] => {
   if (scope.level === 'league') return games;
@@ -87,7 +55,6 @@ interface GameContentProps {
   games: GameLean[];
   completedWeeks: GameLean[][];
   remainingWeeks: GameLean[][];
-  onReset: () => void;
 }
 
 const GameContent = ({
@@ -98,7 +65,6 @@ const GameContent = ({
   games,
   completedWeeks,
   remainingWeeks,
-  onReset,
 }: GameContentProps) => {
   if (isLoading) {
     return (
@@ -114,7 +80,7 @@ const GameContent = ({
         data-testid="games-error"
         className="text-base-content/50 rounded-xl border border-stroke bg-base-200 p-6 text-center text-sm"
       >
-        Error loading games. Check that Redis is available.
+        Error loading games
       </div>
     );
   }
@@ -141,7 +107,7 @@ const GameContent = ({
       );
     }
     return (
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center">
         {games.map((game) => (
           <CompactGameButton key={game._id} game={game} />
         ))}
@@ -150,19 +116,13 @@ const GameContent = ({
   }
 
   if (view === 'picks') {
-    return (
-      <CompactWeekGrid
-        completedWeeks={completedWeeks}
-        remainingWeeks={remainingWeeks}
-        onReset={onReset}
-      />
-    );
+    return <CompactWeekGrid completedWeeks={completedWeeks} remainingWeeks={remainingWeeks} />;
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <CompletedWeeks weeks={completedWeeks} onReset={onReset} />
-      <RemainingWeeks weeks={remainingWeeks} onReset={onReset} />
+      <CompletedWeeks weeks={completedWeeks} />
+      <RemainingWeeks weeks={remainingWeeks} />
     </div>
   );
 };
@@ -291,7 +251,6 @@ const NflPage = () => {
           games={filteredGames}
           completedWeeks={completedWeeks}
           remainingWeeks={remainingWeeks}
-          onReset={handleReset}
         />
 
         <div className="flex w-full flex-row justify-center gap-4 sm:w-auto sm:justify-between">
@@ -299,7 +258,8 @@ const NflPage = () => {
             games={filteredGames}
             hasSimulationResults={!!displayResult}
             onReset={handleReset}
-            className="w-1/2 sm:w-fit"
+            size="md"
+            className="w-[calc(50%-0.5rem)] sm:w-fit"
           />
           <Button
             data-testid="simulate-button"
@@ -308,7 +268,7 @@ const NflPage = () => {
             onClick={handleSimulate}
             disabled={isLoading || season === null || games.length === 0}
             loading={simLoading}
-            className="w-1/2 text-xs sm:w-fit"
+            className="w-[calc(50%-0.5rem)] text-xs sm:w-fit"
           >
             {getSimulateLabel(scope)}
           </Button>

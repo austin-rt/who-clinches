@@ -19,7 +19,7 @@ const CurrentStandings = ({ isOpen }: CurrentStandingsProps) => {
   const confParam = params.conf as string;
   const season = useAppSelector((state) => state.app.season);
 
-  const isValid = isValidSport(sportParam) && isValidConference(confParam);
+  const isValid = isValidSport(sportParam) && isValidConference(confParam, sportParam);
   const sport = isValid ? (sportParam as SportSlug) : null;
   const conf = isValid ? (confParam as CFBConferenceAbbreviation) : null;
 

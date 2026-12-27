@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
+import TeamLogo from '@/app/components/Common/TeamLogo';
 import { NFL_CONFERENCES, NFL_DIVISIONS, NFL_TEAMS } from '@/lib/nfl/constants';
 import type { FilterScope } from '../types';
 import { nflTeamLogo, nflConfLogo } from '../utils';
@@ -116,7 +116,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
       setQuery('');
       setOpen(false);
       setHighlightIndex(-1);
-      router.push(suggestion.href);
+      router.push(suggestion.href, { scroll: false });
     },
     [router]
   );
@@ -129,7 +129,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
       return;
     }
     if (e.key === 'Backspace' && query === '' && activeChips.length > 0) {
-      router.push(activeChips[activeChips.length - 1].removeHref);
+      router.push(activeChips[activeChips.length - 1].removeHref, { scroll: false });
       return;
     }
     if (!open || flatItems.length === 0) return;
@@ -178,10 +178,9 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
   return (
     <div className="relative" ref={containerRef} data-testid="nfl-filter-nav">
       <div
+        data-testid="filter-box"
         className={`flex min-h-[44px] flex-wrap items-center gap-1.5 rounded-xl border bg-base-100 px-3 py-2 transition-all ${
-          open
-            ? 'border-primary/40 ring-primary/10 ring-2'
-            : 'border-base-content/10 hover:border-base-content/20'
+          open ? 'border-base-content' : 'border-stroke'
         }`}
         onClick={() => inputRef.current?.focus()}
       >
@@ -203,6 +202,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
             key={chip.label}
             data-testid={`filter-chip-${chip.label}`}
             href={chip.removeHref}
+            scroll={false}
             className="border-primary/20 bg-primary/10 hover:border-primary/40 hover:bg-primary/20 group flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium text-primary transition-colors"
           >
             {chip.label}
@@ -230,7 +230,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          className="placeholder:text-base-content/40 min-w-[140px] flex-1 bg-transparent text-sm text-base-content outline-none"
+          className="min-w-[140px] flex-1 bg-transparent text-sm text-base-content outline-none placeholder:text-base-content placeholder:opacity-70"
           role="combobox"
           aria-expanded={open}
           aria-activedescendant={
@@ -244,6 +244,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
           <Link
             data-testid="filter-clear"
             href="/nfl"
+            scroll={false}
             className="text-base-content/40 hover:bg-base-content/5 hover:text-base-content/70 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors"
           >
             Clear all
@@ -292,12 +293,12 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
                         }`}
                       >
                         {suggestion.logo ? (
-                          <Image
+                          <TeamLogo
                             src={suggestion.logo}
                             alt=""
                             width={22}
                             height={22}
-                            className="h-[22px] w-[22px] shrink-0 object-contain"
+                            className="h-[22px] w-[22px] shrink-0"
                             unoptimized
                           />
                         ) : (

@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import Image from 'next/image';
+import TeamLogo from '@/app/components/Common/TeamLogo';
 import type { TieFlowTeamMeta } from '@/app/store/api';
 
 export type ResultNodeData = {
@@ -36,12 +36,12 @@ const ResultNode = ({ data }: NodeProps) => {
               title={team?.displayName || (abbrev as string)}
             >
               {team?.logo ? (
-                <Image
+                <TeamLogo
                   src={team.logo}
                   alt={abbrev as string}
                   width={52}
                   height={52}
-                  className="h-13 w-13 object-contain"
+                  className="h-13 w-13"
                   unoptimized
                 />
               ) : (

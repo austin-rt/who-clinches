@@ -19,7 +19,7 @@ type GamesAction =
 const gamesReducer = (state: NflGamesState, action: GamesAction): NflGamesState => {
   switch (action.type) {
     case 'fetch':
-      return { ...state, isLoading: true, isError: false };
+      return { ...state, isLoading: state.games.length === 0, isError: false };
     case 'success':
       return {
         games: action.games,
@@ -28,7 +28,7 @@ const gamesReducer = (state: NflGamesState, action: GamesAction): NflGamesState 
         isError: false,
       };
     case 'error':
-      return { ...state, isLoading: false, isError: true };
+      return { games: [], teams: [], isLoading: false, isError: true };
   }
 };
 
@@ -37,14 +37,15 @@ interface NflSimulateState {
   isLoading: boolean;
 }
 
+let lastLoaded: Pick<NflGamesState, 'games' | 'teams'> = { games: [], teams: [] };
+
 export const useNflGames = () => {
   const appDispatch = useAppDispatch();
   const season = useAppSelector((state) => state.app.season);
 
   const [state, dispatch] = useReducer(gamesReducer, {
-    games: [],
-    teams: [],
-    isLoading: true,
+    ...lastLoaded,
+    isLoading: lastLoaded.games.length === 0,
     isError: false,
   });
 
@@ -61,12 +62,8 @@ export const useNflGames = () => {
         if (!cancelled) {
           const resolvedSeason = data.season as number;
           appDispatch(setSeason(resolvedSeason));
-          dispatch({
-            type: 'success',
-            games: data.events ?? [],
-            teams: data.teams ?? [],
-            season: resolvedSeason,
-          });
+          lastLoaded = { games: data.events ?? [], teams: data.teams ?? [] };
+          dispatch({ type: 'success', ...lastLoaded, season: resolvedSeason });
         }
       })
       .catch(() => {
