@@ -6,6 +6,7 @@ import {
   calculatePredictedScoreFromOdds,
   calculatePredictedScoreFromSpread,
   getDefaultPredictedScore,
+  raiseToZero,
 } from './cfb/helpers/prefill-helpers';
 
 const getGameState = (
@@ -151,7 +152,7 @@ export const reshapeCfbdGames = (
             favoriteTeamId,
             String(game.homeId)
           );
-          if (oddsScore) return oddsScore;
+          if (oddsScore) return raiseToZero(oddsScore);
           const spreadScore = calculatePredictedScoreFromSpread(
             spread,
             favoriteTeamId,
@@ -159,7 +160,7 @@ export const reshapeCfbdGames = (
             homeTeam,
             awayTeam
           );
-          return spreadScore || getDefaultPredictedScore();
+          return spreadScore ? raiseToZero(spreadScore) : getDefaultPredictedScore();
         })(),
         gameType,
         notes: game.notes || null,

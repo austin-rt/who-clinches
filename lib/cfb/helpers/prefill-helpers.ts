@@ -11,6 +11,11 @@ interface TeamForPrediction {
 
 export const DEFAULT_AVG = 28;
 
+export const raiseToZero = ({ home, away }: PredictedScore): PredictedScore => {
+  const lift = Math.max(0, -home, -away);
+  return { home: home + lift, away: away + lift };
+};
+
 export const calculatePredictedScoreFromOdds = (
   overUnder: number | null,
   spread: number | null,

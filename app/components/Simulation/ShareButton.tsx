@@ -8,33 +8,33 @@ import { IoSendOutline, IoCopyOutline, IoCheckmarkOutline, IoOpenOutline } from 
 import { IconButton } from '../Common';
 import { isValidSport, isValidConference, type SportSlug } from '@/lib/constants';
 import type { SimulateRequestBody, SimulateResponse } from '../../store/api';
-import type { GameLean } from '@/lib/types';
 
 interface ShareButtonProps {
   simulateResponse: SimulateResponse | null;
   overrides: SimulateRequestBody['overrides'];
-  games: GameLean[] | undefined;
 }
 
-const ShareButton = ({ simulateResponse, overrides, games }: ShareButtonProps) => {
+const ShareButton = ({ simulateResponse, overrides }: ShareButtonProps) => {
   const params = useParams();
   const sportParam = params.sport as string;
   const confParam = params.conf as string;
   const season = useAppSelector((state) => state.app.season);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [share, setShare] = useState<{ key: string; url: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const fetchedHashRef = useRef<string | null>(null);
+  const requestedKeyRef = useRef<string | null>(null);
 
   const sport = isValidSport(sportParam) ? (sportParam as SportSlug) : null;
   const isValid = sport !== null && isValidConference(confParam, sport);
   const conf = isValid ? confParam : null;
 
+  const key = JSON.stringify({ season, overrides, simulateResponse });
+  const shareUrl = share?.key === key ? share.url : null;
+
   useEffect(() => {
     if (!simulateResponse || !sport || !conf || !season) return;
 
-    const hash = JSON.stringify({ season, overrides });
-    if (fetchedHashRef.current === hash) return;
-    fetchedHashRef.current = hash;
+    if (requestedKeyRef.current === key) return;
+    requestedKeyRef.current = key;
 
     void fetch(`/api/share/${sport}/${conf}`, {
       method: 'POST',
@@ -42,21 +42,14 @@ const ShareButton = ({ simulateResponse, overrides, games }: ShareButtonProps) =
       body: JSON.stringify({
         season,
         overrides,
-        results: {
-          standings: simulateResponse.standings,
-          championship: simulateResponse.championship,
-          tieLogs: simulateResponse.tieLogs,
-          tieFlowGraphs: simulateResponse.tieFlowGraphs,
-          games: games ?? [],
-        },
       }),
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.url) setShareUrl(data.url);
+        if (data?.url && requestedKeyRef.current === key) setShare({ key, url: data.url });
       })
       .catch(() => {});
-  }, [simulateResponse, sport, conf, season, overrides, games]);
+  }, [simulateResponse, sport, conf, season, overrides, key]);
 
   if (!shareUrl || !conf || !season) return null;
 

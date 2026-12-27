@@ -1,11 +1,6 @@
 import { reshapeCfbdGames } from '@/lib/reshape-games';
 import type { Game } from 'cfbd';
 
-jest.mock('@/lib/cfb/helpers/prefill-helpers', () => ({
-  calculatePredictedScoreFromOdds: jest.fn().mockReturnValue({ home: 28, away: 21 }),
-  getDefaultPredictedScore: jest.fn().mockReturnValue({ home: 24, away: 21 }),
-}));
-
 jest.mock('city-timezones', () => ({
   findFromCityStateProvince: jest.fn((query: string) => {
     if (query.includes('Atlanta')) {
@@ -118,6 +113,20 @@ describe('reshapeCfbdGames', () => {
 
     const { games: awayResult } = reshapeCfbdGames([awayGame]);
     expect(awayResult[0].odds.favoriteTeamId).toBe('200');
+  });
+});
+
+describe('predicted score', () => {
+  it('raises an underdog below zero to zero and keeps the margin, from a spread alone', () => {
+    const { games } = reshapeCfbdGames([{ ...baseGame, spread: -35 }]);
+
+    expect(games[0].predictedScore).toEqual({ home: 35, away: 0 });
+  });
+
+  it('raises an underdog below zero to zero and keeps the margin, from a spread and a total', () => {
+    const { games } = reshapeCfbdGames([{ ...baseGame, spread: 35, overUnder: 20 }]);
+
+    expect(games[0].predictedScore).toEqual({ home: 0, away: 36 });
   });
 });
 

@@ -1,4 +1,7 @@
-import { PENDING_GAMES_TTL_SECONDS } from '@/lib/cfb/helpers/games-cache-ttl';
+import {
+  PENDING_GAMES_TTL_SECONDS,
+  SCOREBOARD_TTL_SECONDS,
+} from '@/lib/cfb/helpers/games-cache-ttl';
 
 const mockGet = jest.fn();
 const mockSet = jest.fn();
@@ -19,6 +22,10 @@ jest.mock('@/lib/cfb/cfbd-client', () => ({
   cfbdClient: { getGames: () => mockGetGames() },
 }));
 
+jest.mock('@/lib/cfb/cfbd-rest-client', () => ({
+  getScoreboardFromCfbd: (conference: string) => Promise.resolve([{ id: 1, conference }]),
+}));
+
 const KEY = 'cfbd:cfb:games:MAC:2026:regular:all';
 const completed = { id: 1, completed: true, startDate: '2026-09-05T16:00:00Z' };
 
@@ -27,7 +34,7 @@ const loadGames = async () => {
   return getGames({ year: 2026, conference: 'MAC', seasonType: 'regular' });
 };
 
-describe('getGames', () => {
+describe('stored college football data', () => {
   const { UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, FIXTURE_YEAR } = process.env;
 
   beforeEach(() => {
@@ -84,5 +91,17 @@ describe('getGames', () => {
     await loadGames();
 
     expect(mockExpire).toHaveBeenCalledWith(KEY, PENDING_GAMES_TTL_SECONDS, 'LT');
+  });
+
+  it(`stores each conference's scoreboard for ${SCOREBOARD_TTL_SECONDS} seconds`, async () => {
+    const { getScoreboard } = await import('@/lib/cfb/cfbd-cached');
+
+    await getScoreboard('MAC');
+
+    expect(mockSet).toHaveBeenCalledWith(
+      'cfbd:cfb:scoreboard:MAC',
+      expect.objectContaining({ data: [{ id: 1, conference: 'MAC' }] }),
+      { ex: SCOREBOARD_TTL_SECONDS }
+    );
   });
 });
