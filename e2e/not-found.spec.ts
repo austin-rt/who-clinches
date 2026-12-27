@@ -23,6 +23,21 @@ for (const mode of MODES) {
   });
 }
 
+test('a conference that does not exist asks for no games', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/api/games')) asked.push(pathname);
+  });
+  const season = page.waitForResponse('**/api/season-status');
+  await page.goto('/cfb/anything', { waitUntil: 'load' });
+  await expect(page.getByTestId('error-heading')).toBeVisible();
+  await season;
+  await page.waitForTimeout(500);
+
+  expect(asked).toEqual([]);
+});
+
 test('the not-found page leads home', async ({ page }) => {
   await page.goto('/admin', { waitUntil: 'load' });
 
