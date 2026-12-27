@@ -19,7 +19,8 @@ export const useChatAuth = () => {
     const auth = params.get('auth');
     if (auth === 'success') {
       const credited = params.get('credited');
-      setAuthToast(credited ? `Verified! ${credited} credits added.` : 'Email verified!');
+      const message = credited ? `Verified! ${credited} credits added.` : 'Email verified!';
+      setTimeout(() => setAuthToast(message), 0);
       setTimeout(() => setAuthToast(null), 5000);
       params.delete('auth');
       params.delete('credited');

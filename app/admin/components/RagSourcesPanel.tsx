@@ -24,8 +24,13 @@ export default function RagSourcesPanel({ showMessage }: { showMessage: (msg: st
   }, [adminFetch]);
 
   useEffect(() => {
-    void fetchRagSources();
-  }, [fetchRagSources]);
+    adminFetch('/api/admin/rag-update')
+      .then((res) => res?.json())
+      .then((data) => {
+        if (data?.sources) setRagSources(data.sources);
+      })
+      .catch(() => {});
+  }, [adminFetch]);
 
   const updateRagSource = async (source: string) => {
     setRagUpdating((prev) => ({ ...prev, [source]: true }));
