@@ -9,6 +9,7 @@ import {
   resolveTeamConference,
 } from '@/lib/cfb/chat/context-assembly';
 import { getDefaultSeasonFromCfbd } from '@/lib/cfb/helpers/get-default-season-cfbd';
+import { identifyTeam } from '@/lib/cfb/chat/identify-team';
 import { resolveOverrides } from '@/lib/cfb/chat/resolve-overrides';
 import { runConferenceSimulation } from '@/lib/cfb/runConferenceSimulation';
 import { executeCfbdLookup } from '@/lib/cfb/chat/cfbd-lookup';
@@ -33,7 +34,7 @@ import {
   type ModelTool,
   type ToolCall,
 } from '@/lib/chat/free-models';
-import { pickLeague, type LeagueChoice } from '@/lib/chat/pick-league';
+import { ASKS_WHICH_TEAMS_CAN_WIN, pickLeague, type LeagueChoice } from '@/lib/chat/pick-league';
 import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
 
@@ -76,6 +77,7 @@ const buildToolQuip = (toolName: string, rawInput: string): string => {
   return 'Looking that up...';
 };
 
+const CHAT_MESSAGE_CAP = 5000;
 const CHAT_RATE_LIMIT_MS = 8_000;
 const chatRateMap = new Map<string, number>();
 
@@ -231,22 +233,16 @@ const executeSimulateTool = async (
     totalResolved = confGames.filter((g) => !g.completed).length;
   } else if (scenario === 'team_wins_out' || scenario === 'team_loses_out') {
     const teamMatcher = await getTeamMatcher();
-    const query = toolInput.team ?? '';
-    const [named] = teamMatcher.findNamedTeams(query);
-    const inConf = named?.teams.filter((t) => resolveTeamConference(t) === conf) ?? [];
-    const teamMatch =
-      inConf.length === 1 ? { team: inConf[0], score: 0 } : teamMatcher.bestMatch(query);
-    if (inConf.length > 1) {
-      unresolvable = [
-        {
-          reason: `"${query}" could be ${inConf.map((t) => t.school).join(' or ')}. Ask the user which one they mean.`,
-        },
-      ];
-    } else if (!teamMatch || teamMatch.score > 0.4) {
-      unresolvable = [{ reason: `Could not identify team "${toolInput.team}"` }];
+    const team = identifyTeam(
+      teamMatcher,
+      toolInput.team ?? '',
+      (t) => resolveTeamConference(t) === conf
+    );
+    if (typeof team === 'string') {
+      unresolvable = [{ reason: team }];
     } else {
-      const tid = String(teamMatch.team.id);
-      presetLabel = `${teamMatch.team.school} ${scenario === 'team_wins_out' ? 'wins out' : 'loses out'}`;
+      const tid = String(team.id);
+      presetLabel = `${team.school} ${scenario === 'team_wins_out' ? 'wins out' : 'loses out'}`;
       for (const g of confGames.filter((g) => !g.completed)) {
         if (g.home.teamId === tid || g.away.teamId === tid) {
           const teamIsHome = g.home.teamId === tid;
@@ -260,7 +256,7 @@ const executeSimulateTool = async (
       totalResolved = Object.keys(overridesMap).length;
     }
   } else {
-    const customResult = await resolveOverrides(toolInput.overrides ?? []);
+    const customResult = await resolveOverrides(toolInput.overrides ?? [], conf);
     unresolvable = customResult.unresolvable.map((u) => ({ reason: u.reason }));
     for (const [, overrideList] of customResult.resolved) {
       totalResolved += overrideList.length;
@@ -329,18 +325,20 @@ const getStandings = async (league: unknown): Promise<string> => {
 
 const describeSubject = (
   message: string,
-  { conf, wantsNfl, team, ambiguousTeams }: LeagueChoice
+  { conf, wantsNfl, teams, couldBe }: LeagueChoice
 ): string => {
-  if (ambiguousTeams.length > 0) {
+  if (couldBe.length > 0) {
     return (
-      `The user may be referring to one of these teams: ${ambiguousTeams.map((t) => `${t.school} (${t.conference})`).join(', ')}. ` +
+      `The user may be referring to one of these teams: ${couldBe.join(', ')}. ` +
       'Ask them to clarify which team they mean.'
     );
   }
-  if (team && !message.toLowerCase().includes(team.school.toLowerCase())) {
-    return `The team the user means is ${team.school}. Use that name in every lookup and simulation.`;
+  const isWrittenOut = ({ school }: LeagueChoice['teams'][number]) =>
+    message.toLowerCase().includes(school.toLowerCase());
+  if (!teams.every(isWrittenOut)) {
+    return `The user means ${teams.map((t) => t.school).join(' and ')}. Use the school name in every lookup and simulation.`;
   }
-  if (conf || wantsNfl || team) return '';
+  if (conf || wantsNfl || teams.length > 0) return '';
   return (
     'The user is on the home page and the question names no league. If it names no team either, and the answer differs from league to league, as standings, schedules, eliminated teams and what-ifs do, ' +
     'your whole answer is one short question asking which they mean: the NFL, or which college conference.'
@@ -348,7 +346,17 @@ const describeSubject = (
 };
 
 export const POST = async (request: NextRequest) => {
-  let giveBack: () => Promise<void> = () => Promise.resolve();
+  let giveBack = (): Promise<void> => Promise.resolve();
+  let refund: Promise<void> | undefined;
+  let answered = false;
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    return giveBack();
+  };
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => (finish = resolve));
+  const pendingWrites: Promise<void>[] = [];
   try {
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'anonymous';
     const retrySeconds = process.env.VERCEL_ENV ? checkChatRateLimit(ip) : null;
@@ -425,19 +433,39 @@ export const POST = async (request: NextRequest) => {
         );
       }
       const { source } = usageResult;
-      giveBack = () =>
-        refundUsage(chatUserId, source, address).catch((error) =>
+      giveBack = () => {
+        if (answered) return Promise.resolve();
+        return (refund ??= refundUsage(chatUserId, source, address).catch((error) =>
           logError(error, { action: 'chat-refund' })
-        );
+        ));
+      };
     }
+    request.signal.addEventListener('abort', () => void stop());
 
-    const { conf, wantsNfl, team, ambiguousTeams } = pickLeague(
+    after(async () => {
+      await finished;
+      await Promise.allSettled([refund, ...pendingWrites]);
+      const count = await db.chatMessage.count();
+      if (count > CHAT_MESSAGE_CAP) {
+        const oldest = await db.chatMessage.findMany({
+          orderBy: { createdAt: 'asc' },
+          take: count - CHAT_MESSAGE_CAP,
+          select: { id: true },
+        });
+        await db.chatMessage.deleteMany({
+          where: { id: { in: oldest.map((r) => r.id) } },
+        });
+      }
+    });
+
+    const choice = pickLeague(
       message,
       history.filter((m) => m.role === 'user').map((m) => String(m.content)),
       conferenceHint,
       await getTeamMatcher()
     );
-    const subjectNote = describeSubject(message, { conf, wantsNfl, team, ambiguousTeams });
+    const { conf, wantsNfl, teams, couldBe } = choice;
+    const subjectNote = describeSubject(message, choice);
 
     const confMeta = conf ? CFB_CONFERENCE_METADATA[conf] : null;
     const season = clientSeason ?? (await getDefaultSeasonFromCfbd());
@@ -488,13 +516,10 @@ export const POST = async (request: NextRequest) => {
     const logMeta = {
       sessionId,
       conf,
-      teamId: team ? String(team.id) : (explicitTeamId ?? null),
-      teamName: team?.school ?? null,
+      teamId: teams.length > 0 ? String(teams[0].id) : (explicitTeamId ?? null),
+      teamName: teams[0]?.school ?? null,
       promptHash,
     };
-
-    const CHAT_MESSAGE_CAP = 5000;
-    const pendingWrites: Promise<void>[] = [];
 
     const logMessage = (
       role: string,
@@ -736,7 +761,10 @@ export const POST = async (request: NextRequest) => {
     if (conf && confData) tools.unshift(simulateTool);
     const whatIfTool = conf ? simulateTool : simulateNflTool;
     const mustSimulate =
-      WHAT_IF.test(message) && ambiguousTeams.length === 0 && tools.includes(whatIfTool);
+      WHAT_IF.test(message) &&
+      !ASKS_WHICH_TEAMS_CAN_WIN.test(message) &&
+      couldBe.length === 0 &&
+      tools.includes(whatIfTool);
 
     const systemWithCatalog =
       systemPrompt +
@@ -787,10 +815,13 @@ export const POST = async (request: NextRequest) => {
       return result;
     };
 
+    if (request.signal.aborted) {
+      await stop();
+      finish();
+      return new Response(null, { status: 499 });
+    }
+
     const encoder = new TextEncoder();
-    let stopped = false;
-    let finish!: () => void;
-    const finished = new Promise<void>((resolve) => (finish = resolve));
     const readable = new ReadableStream({
       async start(controller) {
         let inputTokens = 0;
@@ -841,6 +872,7 @@ export const POST = async (request: NextRequest) => {
         try {
           const text = await answer();
           send({ type: 'delta', text });
+          answered = true;
           logMessage('assistant', text, { inputTokens, outputTokens });
           await Promise.allSettled(pendingWrites);
           const donePayload: Record<string, unknown> = { type: 'done' };
@@ -864,26 +896,7 @@ export const POST = async (request: NextRequest) => {
         }
         controller.close();
       },
-      cancel() {
-        stopped = true;
-        return giveBack();
-      },
-    });
-
-    after(async () => {
-      await finished;
-      await Promise.allSettled(pendingWrites);
-      const count = await db.chatMessage.count();
-      if (count > CHAT_MESSAGE_CAP) {
-        const oldest = await db.chatMessage.findMany({
-          orderBy: { createdAt: 'asc' },
-          take: count - CHAT_MESSAGE_CAP,
-          select: { id: true },
-        });
-        await db.chatMessage.deleteMany({
-          where: { id: { in: oldest.map((r) => r.id) } },
-        });
-      }
+      cancel: stop,
     });
 
     const responseHeaders: HeadersInit = {
@@ -896,6 +909,7 @@ export const POST = async (request: NextRequest) => {
     return new Response(readable, { headers: responseHeaders });
   } catch (error) {
     await giveBack();
+    finish();
     await logError(error, { endpoint: '/api/chat', action: 'chat' });
     return Response.json(
       { error: error instanceof Error ? error.message : 'Internal server error' },

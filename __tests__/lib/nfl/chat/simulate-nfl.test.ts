@@ -65,7 +65,28 @@ describe('simulateNflScenario', () => {
     [
       'a city with two teams',
       { scenario: 'team_wins_out', team: 'New York' },
-      '"New York" is not an NFL team. Nothing was simulated.',
+      '"New York" could be the New York Giants or the New York Jets. Ask the user which one they mean. Nothing was simulated.',
+    ],
+    [
+      'a city with two teams, in short',
+      { scenario: 'team_wins_out', team: 'LA' },
+      '"LA" could be the Los Angeles Rams or the Los Angeles Chargers. Ask the user which one they mean. Nothing was simulated.',
+    ],
+    [
+      'a home side that could be two teams',
+      {
+        scenario: 'custom',
+        overrides: [{ home_team: 'New York', away_team: 'Bills', winner: 'Bills' }],
+      },
+      '"New York" could be the New York Giants or the New York Jets. Ask the user which one they mean. Nothing was simulated.',
+    ],
+    [
+      'an away side that is not in the NFL',
+      {
+        scenario: 'custom',
+        overrides: [{ home_team: 'Bills', away_team: 'Alabama', winner: 'Bills' }],
+      },
+      '"Alabama" is not an NFL team. Nothing was simulated.',
     ],
     [
       'no team at all',

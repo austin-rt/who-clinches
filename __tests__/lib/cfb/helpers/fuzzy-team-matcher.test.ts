@@ -6,7 +6,15 @@ const TEAMS: TeamIndexEntry[] = [
     school: 'Alabama',
     mascot: 'Crimson Tide',
     abbreviation: 'ALA',
-    alternateNames: ['ALA', 'Alabama'],
+    alternateNames: ['ALA', 'Alabama', 'Crimson'],
+    conference: 'SEC',
+  },
+  {
+    id: 7,
+    school: 'Oklahoma',
+    mascot: 'Sooners',
+    abbreviation: 'OU',
+    alternateNames: [],
     conference: 'SEC',
   },
   {
@@ -121,6 +129,26 @@ describe('createTeamMatcher', () => {
     ]);
   });
 
+  it.each([
+    ['the one team that has both names', 'Georgia Bulldogs', ['Georgia']],
+    ['every team that has the only name', 'the Bulldogs', ['Georgia', 'Fresno State']],
+    [
+      'the teams of the longer name when none has both',
+      'Bulldogs at Texas',
+      ['Georgia', 'Fresno State'],
+    ],
+    ['no team for no name', 'anybody', []],
+  ])('takes %s', (_name, query, schools) => {
+    const bulldogs = ['Georgia', 'Fresno State'].map((school) => ({
+      ...TEAMS[0],
+      school,
+      mascot: 'Bulldogs',
+      alternateNames: [],
+    }));
+    const found = createTeamMatcher([...bulldogs, ...TEAMS]).findCandidates(query);
+    expect(found.map((team) => team.school)).toEqual(schools);
+  });
+
   it('gives a name to the school that has it as its own', () => {
     const miami = { ...TEAMS[0], id: 7, school: 'Miami', alternateNames: [] };
     const miamiOhio = { ...TEAMS[0], id: 8, school: 'Miami (OH)', alternateNames: ['Miami'] };
@@ -154,6 +182,9 @@ describe('createTeamMatcher', () => {
     ['no short name', 'What if Texs loses?', []],
     ['no name that starts with another letter', 'Did the Tuckeyes win?', []],
     ['no word of a plain question', 'Who has the hardest path to the title?', []],
+    ['no short name with two letters wrong', 'Did the Buckoyos win?', []],
+    ['no other name a school goes by', 'Did the Crimsons win?', []],
+    ['no word that is close to a name', 'Can they clinch sooner?', []],
   ])('finds a misspelled team: %s', (_name, question, schools) => {
     const found = matcher.findMisspelledTeams(question).flatMap(({ teams }) => teams);
     expect(found.map((team) => team.school)).toEqual(schools);

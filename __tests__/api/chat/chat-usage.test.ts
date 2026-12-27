@@ -10,6 +10,11 @@ const mockFindConfig = jest.fn();
 const mockEvalsha = jest.fn();
 const mockGetSeason = jest.fn();
 
+jest.mock('next/server', () => ({
+  ...jest.requireActual<typeof import('next/server')>('next/server'),
+  after: jest.fn(),
+}));
+
 jest.mock('@/lib/cfb/helpers/get-default-season-cfbd', () => ({
   getDefaultSeasonFromCfbd: () => mockGetSeason(),
 }));

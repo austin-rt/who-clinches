@@ -1,4 +1,4 @@
-import { NFL_TEAMS, type NflTeamMeta } from '@/lib/nfl/constants';
+import { findTeamsInCity, NFL_TEAMS, type NflTeamMeta } from '@/lib/nfl/constants';
 import { formatProjection } from '@/lib/nfl/chat/nfl-context';
 import { runNflSimulation, type NflOverride } from '@/lib/nfl/runNflSimulation';
 import { formatRecord } from '@/lib/nfl/tiebreaker-rules/helpers';
@@ -10,14 +10,17 @@ export interface NflScenario {
   overrides?: Array<{ home_team?: string; away_team?: string; winner?: string; week?: number }>;
 }
 
-const findTeam = (query = ''): NflTeamMeta | undefined => {
+const identifyTeam = (query = ''): NflTeamMeta | string => {
   const text = query.trim().toLowerCase();
   const named = NFL_TEAMS.find(
     (t) => text.includes(t.name.toLowerCase()) || text === t.abbrev.toLowerCase()
   );
   if (named) return named;
-  const fromCity = NFL_TEAMS.filter((t) => t.displayName.toLowerCase().startsWith(text));
-  return fromCity.length === 1 ? fromCity[0] : undefined;
+  const fromCity = findTeamsInCity(text);
+  if (fromCity.length === 1) return fromCity[0];
+  return fromCity.length > 1
+    ? `"${query}" could be the ${fromCity.map((t) => t.displayName).join(' or the ')}. Ask the user which one they mean.`
+    : `"${query}" is not an NFL team.`;
 };
 
 const hasTeam = (game: NflGame, team: NflTeamMeta): boolean =>
@@ -59,8 +62,8 @@ export const simulateNflScenario = (
   const problems: string[] = [];
 
   if (scenario === 'team_wins_out' || scenario === 'team_loses_out') {
-    const team = findTeam(teamName);
-    if (!team) return `"${teamName ?? ''}" is not an NFL team. Nothing was simulated.`;
+    const team = identifyTeam(teamName);
+    if (typeof team === 'string') return `${team} Nothing was simulated.`;
     subjects.add(team);
     for (const game of games.filter((g) => !g.completed && hasTeam(g, team))) {
       const isHome = game.home.teamId === team.espnId;
@@ -70,8 +73,14 @@ export const simulateNflScenario = (
   }
 
   for (const pick of picks) {
-    const [home, away, winner] = [pick.home_team, pick.away_team, pick.winner].map(findTeam);
-    if (!home || !away || !winner || ![home, away].includes(winner)) {
+    const [home, away, winner] = [pick.home_team, pick.away_team, pick.winner].map((side) =>
+      identifyTeam(side)
+    );
+    if (typeof home === 'string' || typeof away === 'string') {
+      problems.push(...[home, away].filter((side) => typeof side === 'string'));
+      continue;
+    }
+    if (typeof winner === 'string' || ![home, away].includes(winner)) {
       problems.push(
         `Could not read ${pick.winner} winning ${pick.away_team} at ${pick.home_team}.`
       );

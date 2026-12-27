@@ -38,7 +38,8 @@ const toNamePattern = (name: string): RegExp => {
 };
 
 const MISSPELLED_NAME_LENGTH = 6;
-const LONG_NAME_LENGTH = 8;
+const LONG_NAME_LENGTH = 10;
+const WORDS_CLOSE_TO_A_NAME = ['sooner', 'tiers', 'pursue'];
 
 const countEdits = (a: string, b: string): number => {
   const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
@@ -58,6 +59,7 @@ const countEdits = (a: string, b: string): number => {
 };
 
 const isMisspelling = (words: string, name: string): boolean =>
+  !WORDS_CLOSE_TO_A_NAME.includes(words) &&
   name.length >= MISSPELLED_NAME_LENGTH &&
   words[0] === name[0] &&
   countEdits(words, name) <= (name.length >= LONG_NAME_LENGTH ? 2 : 1);
@@ -99,20 +101,31 @@ export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
       words.slice(0, words.length - size + 1).map((_, i) => words.slice(i, i + size).join(' '))
     );
     return names
+      .filter(({ name, teams: named }) => named.some((t) => [t.school, t.mascot].includes(name)))
       .filter(({ name }) => phrases.some((phrase) => isMisspelling(phrase, name.toLowerCase())))
       .map(({ name, teams: named }) => ({ name, teams: named }));
+  };
+
+  const findCandidates = (query: string): TeamIndexEntry[] => {
+    const [longest, ...others] = findNamedTeams(query);
+    if (!longest) return [];
+    return others.reduce((candidates, { teams: named }) => {
+      const inBoth = candidates.filter((team) => named.includes(team));
+      return inBoth.length > 0 ? inBoth : candidates;
+    }, longest.teams);
   };
 
   return {
     findNamedTeams,
     findMisspelledTeams,
+    findCandidates,
 
     search: (query: string, limit: number = 5): FuzzyMatchResult[] =>
       fuse.search(query, { limit }).map((r) => ({ team: r.item, score: r.score ?? 1 })),
 
     bestMatch: (query: string): FuzzyMatchResult | null => {
-      const [named] = findNamedTeams(query);
-      if (named) return { team: named.teams[0], score: 0 };
+      const [named] = findCandidates(query);
+      if (named) return { team: named, score: 0 };
 
       const direct = fuse.search(query, { limit: 1 });
       if (direct.length > 0 && (direct[0].score ?? 1) < 0.15) {

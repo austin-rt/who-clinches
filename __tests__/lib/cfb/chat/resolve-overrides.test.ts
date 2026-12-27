@@ -1,39 +1,80 @@
-import { getGames, getTeams } from '@/lib/cfb/cfbd-cached';
+import { tryLoadConferenceData } from '@/lib/cfb/chat/context-assembly';
 import { resolveOverrides } from '@/lib/cfb/chat/resolve-overrides';
 import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
 import { getTeamMatcher } from '@/lib/cfb/helpers/team-index';
 
-jest.mock('@/lib/cfb/cfbd-cached', () => ({ getGames: jest.fn(), getTeams: jest.fn() }));
-
-jest.mock('@/lib/cfb/helpers/get-default-season-cfbd', () => ({
-  getDefaultSeasonFromCfbd: jest.fn().mockResolvedValue(2026),
-}));
-
 jest.mock('@/lib/cfb/helpers/team-index', () => ({ getTeamMatcher: jest.fn() }));
 
-jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
+jest.mock('@/lib/cfb/chat/context-assembly', () => ({
+  ...jest.requireActual<typeof import('@/lib/cfb/chat/context-assembly')>(
+    '@/lib/cfb/chat/context-assembly'
+  ),
+  tryLoadConferenceData: jest.fn(),
+}));
 
-const team = (id: number, school: string) => ({
+const team = (id: number, school: string, conference: string, mascot: string) => ({
   id,
   school,
-  mascot: null,
-  abbreviation: school.slice(0, 4).toUpperCase(),
+  mascot,
+  abbreviation: `T${id}`,
   alternateNames: [],
-  conference: 'Mid-American',
+  conference,
 });
 
+const resolve = (home_team: string, away_team: string, winner: string) =>
+  resolveOverrides([{ home_team, away_team, winner }], 'sec');
+
 describe('resolveOverrides', () => {
-  it('says the games could not be loaded when CFBD refuses them', async () => {
+  beforeEach(() => {
     jest
       .mocked(getTeamMatcher)
-      .mockResolvedValue(createTeamMatcher([team(1, 'Buffalo'), team(2, 'Toledo')]));
-    jest.mocked(getTeams).mockResolvedValue({});
-    jest.mocked(getGames).mockRejectedValue(new Error('CFBD answered 429'));
+      .mockResolvedValue(
+        createTeamMatcher([
+          team(1, 'Alabama', 'SEC', 'Crimson Tide'),
+          team(2, 'Auburn', 'SEC', 'Tigers'),
+          team(3, 'LSU', 'SEC', 'Tigers'),
+          team(4, 'Fresno State', 'Mountain West', 'Bulldogs'),
+          team(5, 'Georgia', 'SEC', 'Bulldogs'),
+        ])
+      );
+    jest.mocked(tryLoadConferenceData).mockResolvedValue({
+      games: [
+        { _id: 'lsu', home: { teamId: '1' }, away: { teamId: '3' } },
+        { _id: 'georgia', home: { teamId: '5' }, away: { teamId: '1' } },
+      ],
+    } as unknown as Awaited<ReturnType<typeof tryLoadConferenceData>>);
+  });
 
-    const { unresolvable } = await resolveOverrides([
-      { home_team: 'Buffalo', away_team: 'Toledo', winner: 'Toledo' },
+  it.each([
+    ['the winner by the nickname it shares', ['Alabama', 'LSU', 'Tigers'], ['lsu', '3']],
+    [
+      'a side by its nickname in the conference',
+      ['Bulldogs', 'Alabama', 'Bulldogs'],
+      ['georgia', '5'],
+    ],
+  ] as const)('reads %s', async (_name, [home, away, winner], [gameId, winnerTeamId]) => {
+    const { resolved } = await resolve(home, away, winner);
+
+    expect(resolved.get('sec')).toEqual([expect.objectContaining({ gameId, winnerTeamId })]);
+  });
+
+  it.each([
+    ['home', ['Tigers', 'Alabama', 'Alabama']],
+    ['away', ['Alabama', 'Tigers', 'Alabama']],
+    ['winning', ['Alabama', 'Georgia', 'Tigers']],
+  ] as const)('asks which %s team is meant', async (_name, [home, away, winner]) => {
+    const { unresolvable } = await resolve(home, away, winner);
+
+    expect(unresolvable.map((u) => u.reason)).toEqual([
+      '"Tigers" could be Auburn or LSU. Ask the user which one they mean.',
     ]);
+  });
 
-    expect(unresolvable.map((u) => u.reason)).toEqual(['The MAC games could not be loaded']);
+  it('says the games could not be loaded when their source refuses them', async () => {
+    jest.mocked(tryLoadConferenceData).mockResolvedValue(null);
+
+    const { unresolvable } = await resolve('Alabama', 'LSU', 'LSU');
+
+    expect(unresolvable.map((u) => u.reason)).toEqual(['The SEC games could not be loaded']);
   });
 });

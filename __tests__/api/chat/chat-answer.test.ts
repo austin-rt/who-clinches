@@ -87,11 +87,17 @@ const team = (id: number, school: string, conference: string) => ({
   alternateNames: [],
 });
 
-const post = (message: string, conferenceHint?: string, earlier: string[] = []) => {
+const post = (
+  message: string,
+  conferenceHint?: string,
+  earlier: string[] = [],
+  signal?: AbortSignal
+) => {
   lastAddress += 1;
   return POST(
     new NextRequest('https://example.com/api/chat', {
       method: 'POST',
+      signal,
       headers: { 'x-forwarded-for': `203.0.113.${lastAddress}` },
       body: JSON.stringify({
         message,
@@ -120,6 +126,20 @@ const loadGame = (game: object) =>
     standings: [],
     championship: [],
   } as unknown as Awaited<ReturnType<typeof tryLoadConferenceData>>);
+
+const holdBack = <T>() => {
+  let release!: (value: T) => void;
+  const held = new Promise<T>((resolve) => (release = resolve));
+  return { held, release };
+};
+const letItRun = () => new Promise((resolve) => setImmediate(resolve));
+const watchCleanUp = () => {
+  const [cleanUp] = jest.mocked(after).mock.calls[0] as [() => Promise<void>];
+  const cleaned = jest.fn();
+  void cleanUp().catch(cleaned);
+  return cleaned;
+};
+const countRefunds = () => jest.mocked(refundUsage).mock.calls.length;
 
 const getQuestionSent = () => String(mockAsk.mock.calls[0][0].at(-1)?.content);
 const getLoadedConferences = () =>
@@ -195,6 +215,8 @@ describe('POST /api/chat', () => {
     ['What if Buffalo loses?', 'NFL', 'simulate_nfl_scenario'],
     ['What if Alabama and the Bills lose?', 'sec', 'simulate_scenario'],
     ['Who leads?', 'sec', undefined],
+    ['Which teams are in if they win out?', 'sec', undefined],
+    ['What if New York loses?', 'NFL', undefined],
     ['What if Yale beats Harvard?', undefined, undefined],
   ])('makes the model run the simulator for %s', async (message, page, tool) => {
     await ask(message, page);
@@ -285,16 +307,88 @@ describe('POST /api/chat', () => {
   });
 
   it('gives the message back and logs nothing when the visitor stops the answer', async () => {
-    let sendAnswer!: (answer: ModelAnswer) => void;
-    mockAsk.mockReturnValue(new Promise((resolve) => (sendAnswer = resolve)));
+    const { held, release } = holdBack<ModelAnswer>();
+    mockAsk.mockReturnValue(held);
     const response = await post('Who leads?', 'sec');
 
     await response.body?.cancel();
-    sendAnswer(reply({ text: 'Alabama leads.' }));
-    await new Promise(setImmediate);
+    release(reply({ text: 'Alabama leads.' }));
+    await letItRun();
 
-    expect(jest.mocked(refundUsage).mock.calls).toHaveLength(1);
+    expect(countRefunds()).toBe(1);
     expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('gives one message back when both providers rest as the visitor stops', async () => {
+    const { held, release } = holdBack<void>();
+    jest.mocked(refundUsage).mockReturnValueOnce(held);
+    mockAsk.mockRejectedValue(new ModelsRestingError(60));
+    const response = await post('Who leads?', 'sec');
+    await letItRun();
+
+    const cancelled = response.body?.cancel();
+    release();
+    await cancelled;
+
+    expect(countRefunds()).toBe(1);
+  });
+
+  it('keeps the message counted when the visitor leaves after the answer', async () => {
+    const response = await post('Who leads?', 'sec');
+    const reader = response.body?.getReader();
+    await reader?.read();
+
+    await reader?.cancel();
+
+    expect(countRefunds()).toBe(0);
+  });
+
+  describe('when the visitor stops while the standings load', () => {
+    const stopWhileLoading = async () => {
+      const visitor = new AbortController();
+      const { held, release } = holdBack<null>();
+      jest.mocked(tryLoadConferenceData).mockReturnValueOnce(held);
+      const answering = post('Who leads?', 'sec', [], visitor.signal);
+      await letItRun();
+      visitor.abort();
+      return { release, answering };
+    };
+
+    it('gives the message back at once', async () => {
+      await stopWhileLoading();
+
+      expect(countRefunds()).toBe(1);
+    });
+
+    it('asks no model', async () => {
+      const { release, answering } = await stopWhileLoading();
+      release(null);
+
+      expect([(await answering).status, mockAsk.mock.calls.length]).toEqual([499, 0]);
+    });
+
+    it('stays up until the message is back', async () => {
+      const refund = holdBack<void>();
+      jest.mocked(refundUsage).mockReturnValueOnce(refund.held);
+      const { release } = await stopWhileLoading();
+      const cleaned = watchCleanUp();
+      release(null);
+      await letItRun();
+      const before = cleaned.mock.calls.length;
+      refund.release();
+      await letItRun();
+
+      expect([before, cleaned.mock.calls.length]).toEqual([0, 1]);
+    });
+  });
+
+  it('ends its clean-up when nothing could be loaded', async () => {
+    jest.mocked(getTeamMatcher).mockRejectedValueOnce(new Error('The teams are away'));
+    await post('Who leads?', 'sec');
+    const cleaned = watchCleanUp();
+    await letItRun();
+
+    expect(cleaned).toHaveBeenCalledTimes(1);
   });
 
   it('logs a message that could not be given back', async () => {
@@ -308,18 +402,16 @@ describe('POST /api/chat', () => {
   });
 
   it('gives the message back while the model is still answering, and waits for its end', async () => {
-    let sendAnswer!: (answer: ModelAnswer) => void;
-    mockAsk.mockReturnValue(new Promise((resolve) => (sendAnswer = resolve)));
+    const { held, release } = holdBack<ModelAnswer>();
+    mockAsk.mockReturnValue(held);
     const response = await post('Who leads?', 'sec');
-    const [cleanUp] = jest.mocked(after).mock.calls[0] as [() => Promise<void>];
-    const cleaned = jest.fn();
-    void cleanUp().catch(cleaned);
+    const cleaned = watchCleanUp();
 
     await response.body?.cancel();
-    await new Promise(setImmediate);
-    const before = [jest.mocked(refundUsage).mock.calls.length, cleaned.mock.calls.length];
-    sendAnswer(reply({ text: 'Alabama leads.' }));
-    await new Promise(setImmediate);
+    await letItRun();
+    const before = [countRefunds(), cleaned.mock.calls.length];
+    release(reply({ text: 'Alabama leads.' }));
+    await letItRun();
 
     expect([before, cleaned.mock.calls.length]).toEqual([[1, 0], 1]);
   });
@@ -351,7 +443,22 @@ describe('POST /api/chat', () => {
     it('tells the model which one the page has', async () => {
       await ask('What if the Tigers win out?', 'acc');
 
-      expect(getQuestionSent()).toContain('The team the user means is Clemson.');
+      expect(getQuestionSent()).toContain('The user means Clemson.');
+    });
+
+    it('reads a single game by the teams of the conference', async () => {
+      mockAsk.mockResolvedValueOnce(
+        callTool(
+          'simulate_scenario',
+          '{"scenario":"custom","overrides":[{"home_team":"Tigers","away_team":"Clemson","winner":"Clemson"}]}'
+        )
+      );
+
+      await ask('How would the Tigers do?', 'sec');
+
+      expect(mockAsk.mock.calls[1][0].at(-1)?.content).toContain(
+        '"Tigers" could be LSU or Auburn. Ask the user'
+      );
     });
 
     it.each([
