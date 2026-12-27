@@ -6,19 +6,21 @@ import { GameLean } from '@/lib/types';
 import Team from './Team';
 import TeamRankAbbrev from './TeamRankAbbrev';
 
+export type PickResult = 'W' | 'L' | 'T';
+
 interface CompactTeamSelectorProps {
+  testId: string;
   team: GameLean['home'] | GameLean['away'];
   teamId: string;
-  isSelected: boolean;
-  isWon: boolean;
+  result: PickResult;
   onTeamClick: (teamId: string) => void;
 }
 
 const CompactTeamSelector = ({
+  testId,
   team,
   teamId,
-  isSelected,
-  isWon,
+  result,
   onTeamClick,
 }: CompactTeamSelectorProps) => {
   const handleClick = () => {
@@ -26,16 +28,17 @@ const CompactTeamSelector = ({
   };
 
   const hasRank = team.rank !== null;
+  const isWon = result === 'W';
 
   return (
     <button
       type="button"
+      data-testid={testId}
       onClick={handleClick}
       aria-label={`Pick ${team.abbrev} to win`}
-      aria-pressed={isSelected}
+      aria-pressed={isWon}
       className={cn('flex cursor-pointer flex-col items-center rounded-lg', {
-        'opacity-100': isSelected,
-        'opacity-50': !isSelected,
+        'opacity-50': result === 'L',
       })}
     >
       <Team team={team} />
@@ -44,14 +47,15 @@ const CompactTeamSelector = ({
           'pl-3': hasRank,
         })}
       >
-        <TeamRankAbbrev team={team} isSelected={isSelected} />
+        <TeamRankAbbrev team={team} isSelected={isWon} />
         <span
+          data-testid="pick-result"
           className={cn('text-base-content/70 w-full text-center text-xxs leading-none', {
             'font-extrabold': isWon,
             'font-normal': !isWon,
           })}
         >
-          {isWon ? 'W' : 'L'}
+          {result}
         </span>
       </div>
     </button>

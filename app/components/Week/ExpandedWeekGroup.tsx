@@ -35,7 +35,7 @@ const ExpandedWeekGroup = ({ weekGames, onReset }: ExpandedWeekGroupProps) => {
       : `${firstFormatted} - ${lastFormatted}`;
   }, [weekGames]);
 
-  const weekDays = useMemo(() => groupGamesByDay([weekGames]), [weekGames]);
+  const weekDays = useMemo(() => groupGamesByDay(weekGames), [weekGames]);
 
   if (weekGames.length === 0 || weekDays.length === 0) {
     return null;
@@ -52,12 +52,8 @@ const ExpandedWeekGroup = ({ weekGames, onReset }: ExpandedWeekGroupProps) => {
       <div className="collapse-content">
         <WeekResetButton weekGames={weekGames} onReset={onReset} className="px-2 pb-2" />
         <div className="flex flex-col gap-4">
-          {weekDays.map((weekDay) => (
-            <DaySection
-              key={`${weekDay.weekNumber}-${weekDay.dayOfWeek}`}
-              games={weekDay.games}
-              dayLabel={weekDay.dayLabel}
-            />
+          {weekDays.map((day) => (
+            <DaySection key={day.label} games={day.games} label={day.label} />
           ))}
         </div>
       </div>

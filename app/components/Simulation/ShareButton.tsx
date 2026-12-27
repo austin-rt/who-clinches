@@ -72,16 +72,16 @@ const ShareButton = ({ simulateResponse, overrides }: ShareButtonProps) => {
   return (
     <div
       data-testid="share-section"
-      className="mx-auto flex w-fit flex-col items-center gap-3 rounded-lg bg-base-300 px-6 py-4"
+      className="mx-auto flex w-fit max-w-full flex-col items-center gap-3 rounded-lg bg-base-300 px-6 py-4"
     >
       <div className="text-sm font-semibold">Share Your Results</div>
-      <div className="flex items-center gap-1 rounded-lg bg-base-200 px-2">
+      <div className="flex max-w-full items-center gap-1 rounded-lg bg-base-200 px-2">
         <input
           data-testid="share-url-input"
           type="text"
           readOnly
           value={shareUrl}
-          className="w-48 bg-transparent py-2 text-xs outline-none sm:w-64"
+          className="w-48 min-w-0 bg-transparent py-2 text-xs outline-none sm:w-64"
         />
         <IconButton onClick={handleCopy} title={copied ? 'Copied!' : 'Copy'} showLabel={false}>
           {copied ? <IoCheckmarkOutline size={18} /> : <IoCopyOutline size={18} />}

@@ -11,7 +11,7 @@ interface ChampionshipCardProps {
 const ChampionshipCard = ({ team1, team2 }: ChampionshipCardProps) => {
   return (
     <div className="flex justify-center">
-      <div className="flex items-center justify-center gap-8 rounded-lg bg-base-300 px-10 py-8">
+      <div className="flex items-center justify-center gap-4 rounded-lg bg-base-300 px-4 py-8 sm:gap-8 sm:px-10">
         <div className="flex flex-col items-center gap-2">
           <div className="flex items-start">
             <span className="text-base-content/50 text-xs font-semibold leading-tight">#1</span>

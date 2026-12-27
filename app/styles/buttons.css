@@ -110,10 +110,6 @@
         @apply bg-red-700/10;
       }
     }
-
-    &:disabled {
-      @apply cursor-not-allowed opacity-50;
-    }
   }
 
   .btn-flat {
@@ -165,10 +161,10 @@
         @apply text-base-content;
       }
     }
+  }
 
-    &:disabled {
-      @apply cursor-not-allowed opacity-50;
-    }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-50;
   }
 
   .select.select-stroke {
