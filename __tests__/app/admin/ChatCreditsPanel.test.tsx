@@ -55,6 +55,25 @@ describe('ChatCreditsPanel', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
+  it('sends how many credits to revoke', () => {
+    mockAdminFetch.mockReturnValue(new Promise(() => {}));
+    render(
+      <ChatCreditsPanel creditStats={NO_STATS} onRefresh={onRefresh} showMessage={() => {}} />
+    );
+    fireEvent.change(screen.getByTestId('credit-revoke-id'), {
+      target: { value: 'fan@example.com' },
+    });
+    fireEvent.change(screen.getByTestId('credit-revoke-amount'), { target: { value: '3' } });
+
+    fireEvent.click(screen.getByTestId('credit-revoke'));
+
+    expect(JSON.parse(mockAdminFetch.mock.calls[0][1].body)).toEqual({
+      action: 'revoke',
+      identifier: 'fan@example.com',
+      amount: 3,
+    });
+  });
+
   it('says the request failed when no answer came', async () => {
     mockAdminFetch.mockRejectedValue(new Error('offline'));
 
