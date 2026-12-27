@@ -2,11 +2,10 @@ import { cfbdClient } from './cfbd-client';
 import { getScoreboardFromCfbd } from './cfbd-rest-client';
 import { getSeasonAwareTtl } from './helpers/season-phase';
 import { fetch, shortenRedisExpiry } from '@/lib/redis';
-import { getGamesCacheTtl } from './helpers/games-cache-ttl';
+import { getGamesCacheTtl, SCOREBOARD_TTL_SECONDS } from './helpers/games-cache-ttl';
 import { CFBD_CONFERENCE_NAME_TO_ABBR } from '@/lib/cfb/constants';
 import type { Team } from 'cfbd';
 const KEY_PREFIX = 'cfbd:cfb';
-const SCOREBOARD_TTL_SECONDS = 10;
 
 export const getTeams = (season: number): Promise<Record<string, Team[]>> => {
   return fetch<Record<string, Team[]>>(

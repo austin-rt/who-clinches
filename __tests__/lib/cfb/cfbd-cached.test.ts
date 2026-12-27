@@ -1,4 +1,7 @@
-import { PENDING_GAMES_TTL_SECONDS } from '@/lib/cfb/helpers/games-cache-ttl';
+import {
+  PENDING_GAMES_TTL_SECONDS,
+  SCOREBOARD_TTL_SECONDS,
+} from '@/lib/cfb/helpers/games-cache-ttl';
 
 const mockGet = jest.fn();
 const mockSet = jest.fn();
@@ -90,7 +93,7 @@ describe('stored college football data', () => {
     expect(mockExpire).toHaveBeenCalledWith(KEY, PENDING_GAMES_TTL_SECONDS, 'LT');
   });
 
-  it("stores each conference's scoreboard for 10 seconds", async () => {
+  it(`stores each conference's scoreboard for ${SCOREBOARD_TTL_SECONDS} seconds`, async () => {
     const { getScoreboard } = await import('@/lib/cfb/cfbd-cached');
 
     await getScoreboard('MAC');
@@ -98,7 +101,7 @@ describe('stored college football data', () => {
     expect(mockSet).toHaveBeenCalledWith(
       'cfbd:cfb:scoreboard:MAC',
       expect.objectContaining({ data: [{ id: 1, conference: 'MAC' }] }),
-      { ex: 10 }
+      { ex: SCOREBOARD_TTL_SECONDS }
     );
   });
 });
