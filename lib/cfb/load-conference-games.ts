@@ -6,6 +6,7 @@ import {
   getFpi,
   getScoreboard,
 } from '@/lib/cfb/cfbd-cached';
+import { isBroadcastableGame } from '@/lib/cfb/build-subscription-payload';
 import { overlayScoreboardOntoGames } from '@/lib/cfb/helpers/merge-scoreboard';
 import { attachSpPlusToTeams } from '@/lib/cfb/helpers/attach-sp-plus';
 import { attachSorToTeams } from '@/lib/cfb/helpers/attach-sor';
@@ -127,9 +128,7 @@ export const loadConferenceGames = async (
     getScoreboard(conferenceMeta.cfbdId).catch(() => null),
   ] as const);
 
-  let conferenceGamesOnly = cfbdGames.filter(
-    (game) => game.conferenceGame === true && !game.notes?.toLowerCase().includes('championship')
-  );
+  let conferenceGamesOnly = cfbdGames.filter(isBroadcastableGame);
 
   if (scoreboardResponse && scoreboardResponse.length > 0) {
     conferenceGamesOnly = overlayScoreboardOntoGames(conferenceGamesOnly, scoreboardResponse);
