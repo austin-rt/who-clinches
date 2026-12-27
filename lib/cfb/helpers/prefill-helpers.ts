@@ -11,6 +11,11 @@ interface TeamForPrediction {
 
 export const DEFAULT_AVG = 28;
 
+export const raiseToZero = ({ home, away }: PredictedScore): PredictedScore => {
+  const lift = Math.max(0, -home, -away);
+  return { home: home + lift, away: away + lift };
+};
+
 export const calculatePredictedScoreFromOdds = (
   overUnder: number | null,
   spread: number | null,
@@ -193,11 +198,6 @@ export const calculatePredictedScoreFromHomeFieldAdvantage = (
   return { home: homeScore, away: awayScore };
 };
 
-const raiseToZero = ({ home, away }: PredictedScore): PredictedScore => {
-  const lift = Math.max(0, -home, -away);
-  return { home: home + lift, away: away + lift };
-};
-
 export const calculatePredictedScore = (
   game: ReshapedGame,
   homeTeam: TeamForPrediction,
@@ -217,15 +217,25 @@ export const calculatePredictedScore = (
     };
   }
 
-  return raiseToZero(
-    calculatePredictedScoreFromOdds(
-      game.odds.overUnder,
-      game.odds.spread,
-      game.odds.favoriteTeamId,
-      game.home.teamId
-    ) ??
-      calculatePredictedScoreFromTeamAverages(game, homeTeam, awayTeam) ??
-      calculatePredictedScoreFromRanking(game, homeTeam, awayTeam) ??
-      calculatePredictedScoreFromHomeFieldAdvantage(homeTeam)
+  const oddsScore = calculatePredictedScoreFromOdds(
+    game.odds.overUnder,
+    game.odds.spread,
+    game.odds.favoriteTeamId,
+    game.home.teamId
   );
+  if (oddsScore) {
+    return oddsScore;
+  }
+
+  const averagesScore = calculatePredictedScoreFromTeamAverages(game, homeTeam, awayTeam);
+  if (averagesScore) {
+    return averagesScore;
+  }
+
+  const rankingScore = calculatePredictedScoreFromRanking(game, homeTeam, awayTeam);
+  if (rankingScore) {
+    return rankingScore;
+  }
+
+  return calculatePredictedScoreFromHomeFieldAdvantage(homeTeam);
 };
