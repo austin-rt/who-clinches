@@ -6,6 +6,7 @@ import {
   tryLoadConferenceData,
   formatConferenceContext,
   formatRagContext,
+  resolveTeamConference,
 } from '@/lib/cfb/chat/context-assembly';
 import { getDefaultSeasonFromCfbd } from '@/lib/cfb/helpers/get-default-season-cfbd';
 import { resolveOverrides } from '@/lib/cfb/chat/resolve-overrides';
@@ -32,7 +33,7 @@ import {
   type ModelTool,
   type ToolCall,
 } from '@/lib/chat/free-models';
-import { pickLeague } from '@/lib/chat/pick-league';
+import { pickLeague, type LeagueChoice } from '@/lib/chat/pick-league';
 import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
 
@@ -156,7 +157,8 @@ const buildUnifiedSystemPrompt = (
     `- When asked why one team ranks above another, give the tiebreaker the context names for those two teams.\n` +
     `- The seeds and standings are as of now. Projected seeds are a forecast. Say which one you are giving.\n` +
     `- Say a team has clinched or is out only when the context says so or the games left make anything else impossible. Otherwise say where it stands and what it has left.\n` +
-    `- For a "what if", run the simulation and report what it returns for the teams the user asked about: who plays for the college title or gets which NFL seed, with their records. Never work out new standings yourself, and never list the whole table. For the NFL, say it assumes the favorites win the other games left.\n` +
+    `- For a "what if", run the simulation and report what it returns for the teams the user asked about: who plays for the college title or gets which NFL seed, with their records. Never work out new standings yourself, and never list the whole table. Say what the result assumes about the other games in the words it uses.\n` +
+    `- For eliminated teams, the easiest or hardest schedule, or the hardest path to the title, give the teams the context lists for that, in its order. In college, being out of the conference title race says nothing about the College Football Playoff, so don't bring it up.\n` +
     `- For how likely something is, use betting lines and ratings as evidence.\n\n` +
     `HOW THE POSTSEASON WORKS\n` +
     `- College: the two teams the conference's rules send to its championship game are named in the context. In a conference with divisions, those are the division winners.\n` +
@@ -204,13 +206,13 @@ const executeSimulateTool = async (
   );
 
   if (scenario === 'home_wins') {
-    presetLabel = 'all home teams win';
+    presetLabel = 'the home team wins every conference game, played or not';
     for (const g of confGames) {
       overridesMap[g._id] = { homeScore: 1, awayScore: 0 };
     }
     totalResolved = Object.keys(overridesMap).length;
   } else if (scenario === 'away_wins') {
-    presetLabel = 'all away teams win';
+    presetLabel = 'the away team wins every conference game, played or not';
     for (const g of confGames) {
       overridesMap[g._id] = { homeScore: 0, awayScore: 1 };
     }
@@ -229,8 +231,18 @@ const executeSimulateTool = async (
     totalResolved = confGames.filter((g) => !g.completed).length;
   } else if (scenario === 'team_wins_out' || scenario === 'team_loses_out') {
     const teamMatcher = await getTeamMatcher();
-    const teamMatch = teamMatcher.bestMatch(toolInput.team ?? '');
-    if (!teamMatch || teamMatch.score > 0.4) {
+    const query = toolInput.team ?? '';
+    const [named] = teamMatcher.findNamedTeams(query);
+    const inConf = named?.teams.filter((t) => resolveTeamConference(t) === conf) ?? [];
+    const teamMatch =
+      inConf.length === 1 ? { team: inConf[0], score: 0 } : teamMatcher.bestMatch(query);
+    if (inConf.length > 1) {
+      unresolvable = [
+        {
+          reason: `"${query}" could be ${inConf.map((t) => t.school).join(' or ')}. Ask the user which one they mean.`,
+        },
+      ];
+    } else if (!teamMatch || teamMatch.score > 0.4) {
       unresolvable = [{ reason: `Could not identify team "${toolInput.team}"` }];
     } else {
       const tid = String(teamMatch.team.id);
@@ -311,6 +323,26 @@ const getStandings = async (league: unknown): Promise<string> => {
   if (!conf) return 'Unknown league. Use one of the listed values.';
   const data = await tryLoadConferenceData(conf as CFBConferenceAbbreviation);
   return data ? formatConferenceContext(data) : 'That conference could not be loaded.';
+};
+
+const describeSubject = (
+  message: string,
+  { conf, wantsNfl, team, ambiguousTeams }: LeagueChoice
+): string => {
+  if (ambiguousTeams.length > 0) {
+    return (
+      `The user may be referring to one of these teams: ${ambiguousTeams.map((t) => `${t.school} (${t.conference})`).join(', ')}. ` +
+      'Ask them to clarify which team they mean.'
+    );
+  }
+  if (team && !message.toLowerCase().includes(team.school.toLowerCase())) {
+    return `The team the user means is ${team.school}. Use that name in every lookup and simulation.`;
+  }
+  if (conf || wantsNfl || team) return '';
+  return (
+    'The user is on the home page and the question names no league. If it names no team either, and the answer differs from league to league, as standings, schedules, eliminated teams and what-ifs do, ' +
+    'your whole answer is one short question asking which they mean: the NFL, or which college conference.'
+  );
 };
 
 export const POST = async (request: NextRequest) => {
@@ -403,11 +435,7 @@ export const POST = async (request: NextRequest) => {
       conferenceHint,
       await getTeamMatcher()
     );
-    const whichTeam =
-      ambiguousTeams.length > 0
-        ? `The user may be referring to one of these teams: ${ambiguousTeams.map((t) => `${t.school} (${t.conference})`).join(', ')}. ` +
-          'Ask them to clarify which team they mean.'
-        : null;
+    const subjectNote = describeSubject(message, { conf, wantsNfl, team, ambiguousTeams });
 
     const confMeta = conf ? CFB_CONFERENCE_METADATA[conf] : null;
     const season = clientSeason ?? (await getDefaultSeasonFromCfbd());
@@ -448,7 +476,7 @@ export const POST = async (request: NextRequest) => {
 
       if (ragChunks.length > 0) contextParts.push(formatRagContext(ragChunks));
     }
-    if (whichTeam) contextParts.push(whichTeam);
+    if (subjectNote) contextParts.push(subjectNote);
 
     const systemPrompt = buildUnifiedSystemPrompt(season, userLocation, isMaintainer);
 
@@ -705,6 +733,8 @@ export const POST = async (request: NextRequest) => {
     if (wantsNfl) tools.unshift(simulateNflTool);
     if (conf && confData) tools.unshift(simulateTool);
     const whatIfTool = conf ? simulateTool : simulateNflTool;
+    const mustSimulate =
+      WHAT_IF.test(message) && ambiguousTeams.length === 0 && tools.includes(whatIfTool);
 
     const systemWithCatalog =
       systemPrompt +
@@ -757,6 +787,8 @@ export const POST = async (request: NextRequest) => {
 
     const encoder = new TextEncoder();
     let stopped = false;
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => (finish = resolve));
     const readable = new ReadableStream({
       async start(controller) {
         let inputTokens = 0;
@@ -772,9 +804,7 @@ export const POST = async (request: NextRequest) => {
             const reply = await askFreeModel(
               messages,
               round < MAX_TOOL_ROUNDS ? tools : [],
-              round === 0 && tools.includes(whatIfTool) && WHAT_IF.test(message)
-                ? whatIfTool.name
-                : undefined
+              round === 0 && mustSimulate ? whatIfTool.name : undefined
             );
             inputTokens += reply.inputTokens;
             outputTokens += reply.outputTokens;
@@ -823,19 +853,23 @@ export const POST = async (request: NextRequest) => {
           }
           send(donePayload);
         } catch (err) {
-          await giveBack();
           if (stopped) return;
+          await giveBack();
           await logError(err, { endpoint: '/api/chat', action: 'chat-answer' });
           send({ type: err instanceof ModelsRestingError ? 'resting' : 'error' });
+        } finally {
+          finish();
         }
         controller.close();
       },
       cancel() {
         stopped = true;
+        return giveBack();
       },
     });
 
     after(async () => {
+      await finished;
       await Promise.allSettled(pendingWrites);
       const count = await db.chatMessage.count();
       if (count > CHAT_MESSAGE_CAP) {

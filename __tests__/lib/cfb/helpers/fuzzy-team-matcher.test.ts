@@ -141,13 +141,16 @@ describe('createTeamMatcher', () => {
     expect(schools).toContain('Texas A&M');
   });
 
-  it('detects ambiguity between similar names', () => {
-    const ambiguous = matcher.isAmbiguous('Texas', 0.15);
-    expect(ambiguous).toBe(true);
-  });
-
-  it('does not flag unambiguous queries as ambiguous', () => {
-    const ambiguous = matcher.isAmbiguous('Ohio State', 0.05);
-    expect(ambiguous).toBe(false);
+  it.each([
+    ['a letter left out', 'What if Alabma loses?', ['Alabama']],
+    ['two letters swapped', 'How is alabmaa doing?', ['Alabama']],
+    ['two letters wrong in a long name', 'Did the Volanteirs win?', ['Tennessee']],
+    ['a name of several words', 'Can ohio stat win?', ['Ohio State']],
+    ['no short name', 'What if Texs loses?', []],
+    ['no name that starts with another letter', 'Did the Tuckeyes win?', []],
+    ['no word of a plain question', 'Who has the hardest path to the title?', []],
+  ])('finds a misspelled team: %s', (_name, question, schools) => {
+    const found = matcher.findMisspelledTeams(question).flatMap(({ teams }) => teams);
+    expect(found.map((team) => team.school)).toEqual(schools);
   });
 });

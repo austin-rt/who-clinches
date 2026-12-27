@@ -37,6 +37,31 @@ const toNamePattern = (name: string): RegExp => {
   return new RegExp(`(?<![\\w&])${escaped}(?![\\w&])`, name.length > SHORT_NAME_LENGTH ? 'i' : '');
 };
 
+const MISSPELLED_NAME_LENGTH = 6;
+const LONG_NAME_LENGTH = 8;
+
+const countEdits = (a: string, b: string): number => {
+  const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
+  for (let i = 1; i <= a.length; i++) {
+    rows.push([i]);
+    for (let j = 1; j <= b.length; j++) {
+      const isSwap = a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+      rows[i][j] = Math.min(
+        rows[i - 1][j] + 1,
+        rows[i][j - 1] + 1,
+        rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+        isSwap ? rows[i - 2][j - 2] + 1 : Infinity
+      );
+    }
+  }
+  return rows[a.length][b.length];
+};
+
+const isMisspelling = (words: string, name: string): boolean =>
+  name.length >= MISSPELLED_NAME_LENGTH &&
+  words[0] === name[0] &&
+  countEdits(words, name) <= (name.length >= LONG_NAME_LENGTH ? 2 : 1);
+
 export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
   const fuse = new Fuse(teams, fuseOptions);
 
@@ -68,8 +93,19 @@ export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
     });
   };
 
+  const findMisspelledTeams = (query: string): NamedTeams[] => {
+    const words = query.toLowerCase().match(/[a-z&]+/g) ?? [];
+    const phrases = [3, 2, 1].flatMap((size) =>
+      words.slice(0, words.length - size + 1).map((_, i) => words.slice(i, i + size).join(' '))
+    );
+    return names
+      .filter(({ name }) => phrases.some((phrase) => isMisspelling(phrase, name.toLowerCase())))
+      .map(({ name, teams: named }) => ({ name, teams: named }));
+  };
+
   return {
     findNamedTeams,
+    findMisspelledTeams,
 
     search: (query: string, limit: number = 5): FuzzyMatchResult[] =>
       fuse.search(query, { limit }).map((r) => ({ team: r.item, score: r.score ?? 1 })),
@@ -103,15 +139,5 @@ export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
       }
       return best;
     },
-
-    isAmbiguous: (query: string, ambiguityGap: number = 0.1): boolean => {
-      const results = fuse.search(query, { limit: 2 });
-      if (results.length < 2) return false;
-      const [first, second] = results;
-      return Math.abs((first.score ?? 0) - (second.score ?? 0)) < ambiguityGap;
-    },
-
-    topMatches: (query: string, limit: number = 3): FuzzyMatchResult[] =>
-      fuse.search(query, { limit }).map((r) => ({ team: r.item, score: r.score ?? 1 })),
   };
 };

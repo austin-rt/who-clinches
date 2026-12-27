@@ -33,8 +33,16 @@ describe('simulateNflScenario', () => {
   });
 
   it.each([
-    ['home_wins', 'If the home team wins every game of the season', 'New England Patriots'],
-    ['away_wins', 'If the away team wins every game of the season', 'Buffalo Bills'],
+    [
+      'home_wins',
+      'If the home team wins every game of the season, the games already played included',
+      'New England Patriots',
+    ],
+    [
+      'away_wins',
+      'If the away team wins every game of the season, the games already played included',
+      'Buffalo Bills',
+    ],
     ['favorites_win', 'If the favorites win every game left', 'Buffalo Bills'],
     [
       'flip_results',

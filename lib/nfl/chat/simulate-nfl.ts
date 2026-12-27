@@ -29,11 +29,11 @@ const pickHomeWin = (homeWins: boolean): NflOverride =>
 const WHOLE_SEASON: Record<string, { label: string; pick: (game: NflGame) => NflOverride | null }> =
   {
     home_wins: {
-      label: 'the home team wins every game of the season',
+      label: 'the home team wins every game of the season, the games already played included',
       pick: () => pickHomeWin(true),
     },
     away_wins: {
-      label: 'the away team wins every game of the season',
+      label: 'the away team wins every game of the season, the games already played included',
       pick: () => pickHomeWin(false),
     },
     favorites_win: { label: 'the favorites win every game left', pick: () => null },

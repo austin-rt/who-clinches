@@ -14,6 +14,7 @@ import {
   formatLiveGame,
   formatResult,
   formatResults,
+  formatSchedulesLeft,
   formatWeeks,
   isChampionship,
 } from '@/lib/chat/format-games';
@@ -189,6 +190,49 @@ const getOverallRecord = (teamId: string, games: GameLean[]): string => {
 const getName = (names: Map<string, string>, side: GameLean['home']): string =>
   names.get(side.teamId) ?? side.shortDisplayName ?? side.displayName ?? side.abbrev;
 
+const getOutOfTitleRace = (standings: StandingEntry[], games: GameLean[]): StandingEntry[] => {
+  const getRange = ({ teamId, confRecord: { wins, losses } }: StandingEntry) => {
+    const left = games.filter(
+      (g) => !g.completed && [g.home.teamId, g.away.teamId].includes(teamId)
+    ).length;
+    const total = wins + losses + left;
+    return { worst: wins / total, best: (wins + left) / total };
+  };
+  return standings.filter((s) => {
+    const { best } = getRange(s);
+    const ahead = standings.filter(
+      (other) => other.division === s.division && getRange(other).worst > best
+    );
+    return ahead.length >= (s.division ? 1 : 2);
+  });
+};
+
+const formatTitleRace = ({ games, teams, standings, championship }: ConferenceData): string => {
+  const names = new Map(teams.map((t) => [t._id, t.shortDisplayName]));
+  const list = (ids: string[]) => ids.map((id) => names.get(id) ?? id).join(', ');
+  const confGames = games.filter(
+    (g) => isRegularSeason(g) && g.conferenceGame && !isChampionship(g)
+  );
+  if (confGames.every((g) => g.completed)) {
+    const others = standings.map((s) => s.teamId).filter((id) => !championship.includes(id));
+    return `The championship game is set, so these are eliminated from the conference title race: ${list(others)}. No conference game is left, so nobody has an easy or a hard schedule remaining.`;
+  }
+  const out = getOutOfTitleRace(standings, confGames).map((s) => s.teamId);
+  const schedules = formatSchedulesLeft(
+    confGames,
+    teams.map((t) => ({ teamId: t._id, name: t.shortDisplayName }))
+  );
+  return [
+    `Eliminated from the conference title race for certain, on record: ${list(out) || 'nobody yet'}.`,
+    schedules ? `Easiest conference games left, easiest first: ${schedules.easiest}.` : '',
+    schedules
+      ? `Hardest conference games left, hardest first, which is the hardest path to the title: ${schedules.hardest}.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+};
+
 const formatStandings = ({ games, teams, standings, championship }: ConferenceData): string => {
   const names = new Map(teams.map((t) => [t._id, t.shortDisplayName]));
   const getSideName = (side: GameLean['home']) => getName(names, side);
@@ -253,7 +297,15 @@ const formatGames = ({ games, teams }: ConferenceData): string => {
 
 export const formatConferenceContext = (data: ConferenceData): string => {
   const { name } = CFB_CONFERENCE_METADATA[data.conf];
-  return `${name} football, ${data.season} season. Bowl and playoff games are not in these records or results.\n\n${formatStandings(data)}\n\n${formatGames(data)}`;
+  const hasStarted = data.games.some((g) => g.completed && g.conferenceGame);
+  return [
+    `${name} football, ${data.season} season. Bowl and playoff games are not in these records or results, and neither is who is in or out of the College Football Playoff.`,
+    formatStandings(data),
+    hasStarted ? formatTitleRace(data) : '',
+    formatGames(data),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 };
 
 export const resolveTeamConference = (team: TeamIndexEntry): CFBConferenceAbbreviation | null => {

@@ -23,6 +23,12 @@ const matcher = createTeamMatcher([
   makeTeam(11, 'Kansas', 'Big 12', 'Jayhawks'),
   makeTeam(12, 'Southern Miss', 'Sun Belt', 'Golden Eagles'),
   makeTeam(13, 'Massachusetts', 'Mid-American', 'Minutemen', ['UMass', 'Massachusetts']),
+  makeTeam(14, 'Arizona', 'Big 12', 'Wildcats'),
+  makeTeam(15, 'Arizona State', 'Big 12', 'Sun Devils'),
+  makeTeam(16, 'NC State', 'ACC', 'Wolfpack', ['Pack']),
+  makeTeam(17, 'Iowa', 'Big Ten', 'Hawkeyes', ['Hawks', 'IOWA']),
+  makeTeam(18, 'Buffalo', 'Mid-American', 'Bulls', ['BUF']),
+  makeTeam(19, 'Miami', 'ACC', 'Hurricanes', ['MIA']),
 ]);
 
 const pick = (message: string, page?: string, earlier: string[] = []) => {
@@ -43,11 +49,17 @@ describe('pickLeague', () => {
     ['the conference of a team from elsewhere', 'What if Ohio State loses?', 'sec', 'b1g'],
     ['the page when one of two teams is in it', 'Can Alabama catch Ohio State?', 'sec', 'sec'],
     ['the college team on the NFL page', 'What if Michigan loses?', 'NFL', 'b1g'],
-    ['a team whose name is misspelled', 'Massachusets', undefined, 'mac'],
-    ['the page over a misspelled team from elsewhere', 'Massachusets', 'sec', 'sec'],
+    ['a team whose name is misspelled', 'What if Massachusets loses?', 'sec', 'mac'],
     ['a college nickname the page has', 'What if the Cowboys win out?', 'big12', 'big12'],
     ['a school with an NFL nickname', 'What if the Louisville Cardinals win?', 'sec', 'acc'],
     ['a nickname inside a longer one', 'Did the Golden Eagles win?', undefined, 'sunbelt'],
+    ['a school that starts with an NFL city', 'What if Arizona State loses?', 'NFL', 'big12'],
+    ['a school in an NFL city, with its mascot', 'Did the Miami Hurricanes win?', 'NFL', 'acc'],
+    ['a school in an NFL city, off the NFL page', 'What if Buffalo loses?', 'sec', 'mac'],
+    ['a short nickname the page has', 'Did the Pack win?', 'acc', 'acc'],
+    ['a nickname the conference it names has', 'Can the Cowboys win the Big 12?', 'sec', 'big12'],
+    ['a team playing in an NFL city', 'Did Alabama win in Dallas?', 'mac', 'sec'],
+    ['the page for a game in an NFL city', 'Who won in Dallas?', 'mac', 'mac'],
   ])('takes %s', (_name, message, page, conf) => {
     expect(pick(message, page)).toEqual([conf, false]);
   });
@@ -61,6 +73,13 @@ describe('pickLeague', () => {
     ['a city that is also a school, on its page', 'What if Houston loses?', 'NFL'],
     ['a city that starts like a school', 'Can Kansas City get the 1 seed?', 'NFL'],
     ['its page when nothing is named', 'Who has the 1 seed?', 'NFL'],
+    ['a short nickname on its page', 'Can the Pack get a wild card?', 'NFL'],
+    ['a short nickname in lower case on its page', 'can the pack get in?', 'NFL'],
+    ['a nickname only fans use, on its page', 'What if the Hawks lose?', 'NFL'],
+    ['an abbreviation a school shares, on its page', 'What if BUF loses?', 'NFL'],
+    ['a city that starts like a school, elsewhere', 'What if Kansas City loses?', 'sec'],
+    ['a city with no school, elsewhere', 'What if Green Bay loses?', 'sec'],
+    ['a shared city playing an NFL team', 'What if Miami beats the Bills?', 'acc'],
   ])('takes the NFL for %s', (_name, message, page) => {
     expect(pick(message, page)).toEqual([null, true]);
   });
@@ -99,7 +118,27 @@ describe('pickLeague', () => {
     expect(pick('What if they lose?', 'sec', earlier)).toEqual(expected);
   });
 
-  it('leaves earlier questions out when the message does not refer to one', () => {
-    expect(pick('Who leads?', 'sec', ['How is Michigan?'])).toEqual(['sec', false]);
+  it.each([
+    'Who leads?',
+    'Which teams control their own destiny?',
+    'Has anyone clinched their division?',
+  ])('leaves earlier questions out for "%s"', (message) => {
+    expect(pick(message, 'sec', ['How is Michigan?'])).toEqual(['sec', false]);
+  });
+
+  it.each([
+    'Who can catch them?',
+    'Which teams do they still play?',
+    'Who is their next opponent?',
+    'Who gets in if they lose?',
+  ])('reads "%s" as being about the team before', (message) => {
+    expect(pick(message, 'sec', ['How is Michigan?'])).toEqual(['b1g', false]);
+  });
+
+  it('stays on the NFL page for a team it names by its city', () => {
+    expect(pick('If Houston wins, are they in?', 'NFL', ['How is Michigan?'])).toEqual([
+      null,
+      true,
+    ]);
   });
 });

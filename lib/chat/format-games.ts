@@ -19,10 +19,11 @@ export const isChampionship = (game: Game): boolean =>
 const isPlaying = (game: Game, teamId: string): boolean =>
   game.home.teamId === teamId || game.away.teamId === teamId;
 
-const describeOpponent = (game: Game, teamId: string, getName: GetName): string =>
-  game.home.teamId === teamId
-    ? `against ${getName(game.away)}`
-    : `${game.neutralSite ? 'against' : 'at'} ${getName(game.home)}`;
+const describeOpponent = (game: Game, teamId: string, getName: GetName): string => {
+  const isHome = game.home.teamId === teamId;
+  const site = isHome ? 'home' : 'away';
+  return `${getName(isHome ? game.away : game.home)} (week ${game.week}, ${game.neutralSite ? 'neutral site' : site})`;
+};
 
 const describePlace = (game: Game, getName: GetName): string => {
   if (isChampionship(game)) return 'championship game';
@@ -70,12 +71,47 @@ export const formatGamesLeft = (games: Game[], teamId: string, getName: GetName)
   const open = games.filter((g) => !g.completed && isPlaying(g, teamId));
   const live = open.find((g) => g.state === 'in');
   const left = open.filter((g) => g !== live);
-  const list = left.map((g) => `week ${g.week} ${describeOpponent(g, teamId, getName)}`);
+  const list = left.map((g) => describeOpponent(g, teamId, getName));
   const after = live ? ' after that' : '';
   return (
     (live ? `Right now ${formatLiveGame(live, getName)}. ` : '') +
     (left.length > 0 ? `${left.length} left${after}: ${list.join(', ')}` : `No games left${after}`)
   );
+};
+
+const getMargin = (game: Game, teamId: string): number => {
+  const homeMargin = (game.home.score ?? 0) - (game.away.score ?? 0);
+  return game.home.teamId === teamId ? homeMargin : -homeMargin;
+};
+
+const RANKED_SCHEDULES = 3;
+
+export const formatSchedulesLeft = (
+  games: Game[],
+  teams: Array<{ teamId: string; name: string }>
+): { hardest: string; easiest: string } | null => {
+  const ranked = teams
+    .map(({ teamId, name }) => {
+      const margins = games
+        .filter((g) => !g.completed && isPlaying(g, teamId))
+        .map((g) => (g.home.teamId === teamId ? g.away.teamId : g.home.teamId))
+        .flatMap((rival) => getPlayed(games, rival).map((g) => getMargin(g, rival)));
+      const [wins, losses, ties] = [1, -1, 0].map(
+        (sign) => margins.filter((margin) => Math.sign(margin) === sign).length
+      );
+      return {
+        text: `${name} (opponents a combined ${wins}-${losses}${ties > 0 ? `-${ties}` : ''})`,
+        strength: (wins + ties / 2) / margins.length,
+      };
+    })
+    .filter(({ strength }) => !Number.isNaN(strength))
+    .sort((a, b) => b.strength - a.strength)
+    .map(({ text }) => text);
+  if (ranked.length === 0) return null;
+  return {
+    hardest: ranked.slice(0, RANKED_SCHEDULES).join(', '),
+    easiest: ranked.reverse().slice(0, RANKED_SCHEDULES).join(', '),
+  };
 };
 
 export const formatResult = (game: Game, getName: GetName): string => {

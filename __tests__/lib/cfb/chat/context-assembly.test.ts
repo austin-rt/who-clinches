@@ -88,6 +88,39 @@ describe('formatConferenceContext', () => {
     );
   });
 
+  it('names every team out of the championship game once its two teams are certain', async () => {
+    expect(await describeSeason(PLAYED)).toContain(
+      'these are eliminated from the conference title race: Auburn. No conference game is left'
+    );
+  });
+
+  describe('with conference games left', () => {
+    const later = { startDate: '2999-10-01T20:00:00Z' };
+    const rematch = makeGame(7, [ALABAMA, null], [GEORGIA, null], later);
+
+    it('names a team that two others are certain to finish ahead of', async () => {
+      const win = makeGame(8, [GEORGIA, 21], [AUBURN, 0]);
+      const season = [...PLAYED, win, makeGame(9, [ALABAMA, 21], [AUBURN, 0]), rematch];
+      expect(await describeSeason(season)).toContain(
+        'Eliminated from the conference title race for certain, on record: Auburn.'
+      );
+    });
+
+    it('names nobody while the second place is open', async () => {
+      const season = [...PLAYED, makeGame(7, [AUBURN, null], [GEORGIA, null], later)];
+      expect(await describeSeason(season)).toContain(
+        'Eliminated from the conference title race for certain, on record: nobody yet.'
+      );
+    });
+
+    it('ranks the schedules left on conference games alone', async () => {
+      expect(await describeSeason([...PLAYED, rematch])).toContain(
+        'Easiest conference games left, easiest first: Alabama (opponents a combined 1-1), Georgia (opponents a combined 2-0).\n' +
+          'Hardest conference games left, hardest first, which is the hardest path to the title: Georgia (opponents a combined 2-0), Alabama (opponents a combined 1-1).'
+      );
+    });
+  });
+
   it('keeps the first place of a team that loses the championship game', async () => {
     const title = makeGame(15, [GEORGIA, 28], [ALABAMA, 7], { notes: 'SEC Championship' });
     const text = await describeSeason([...PLAYED, title]);

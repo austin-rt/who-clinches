@@ -1,4 +1,4 @@
-import { NextRequest } from 'next/server';
+import { after, NextRequest } from 'next/server';
 import { POST } from '@/app/api/chat/route';
 import { tryLoadConferenceData } from '@/lib/cfb/chat/context-assembly';
 import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
@@ -264,18 +264,75 @@ describe('POST /api/chat', () => {
     expect(logError).toHaveBeenCalledWith(failure, { action: 'chat-refund' });
   });
 
-  it('asks which team is meant when several share the name', async () => {
-    const tigers = [team(3, 'LSU', 'SEC'), team(4, 'Clemson', 'ACC')].map((t) => ({
-      ...t,
-      mascot: 'Tigers',
-    }));
-    jest.mocked(getTeamMatcher).mockResolvedValue(createTeamMatcher(tigers));
+  it('gives the message back while the model is still answering, and waits for its end', async () => {
+    let sendAnswer!: (answer: ModelAnswer) => void;
+    mockAsk.mockReturnValue(new Promise((resolve) => (sendAnswer = resolve)));
+    const response = await post('Who leads?', 'sec');
+    const [cleanUp] = jest.mocked(after).mock.calls[0] as [() => Promise<void>];
+    const cleaned = jest.fn();
+    void cleanUp().catch(cleaned);
 
-    await ask('Did the Tigers win?', 'mac');
+    await response.body?.cancel();
+    await new Promise(setImmediate);
+    const before = [jest.mocked(refundUsage).mock.calls.length, cleaned.mock.calls.length];
+    sendAnswer(reply({ text: 'Alabama leads.' }));
+    await new Promise(setImmediate);
 
-    expect(getQuestionSent()).toContain(
-      'The user may be referring to one of these teams: LSU (SEC), Clemson (ACC). Ask them to clarify which team they mean.'
-    );
+    expect([before, cleaned.mock.calls.length]).toEqual([[1, 0], 1]);
+  });
+
+  describe('with a nickname that several teams share', () => {
+    beforeEach(() => {
+      const tigers = [
+        team(3, 'LSU', 'SEC'),
+        team(4, 'Clemson', 'ACC'),
+        team(5, 'Auburn', 'SEC'),
+      ].map((t) => ({ ...t, mascot: 'Tigers' }));
+      jest.mocked(getTeamMatcher).mockResolvedValue(createTeamMatcher(tigers));
+    });
+
+    it('asks which team is meant', async () => {
+      await ask('Did the Tigers win?', 'mac');
+
+      expect(getQuestionSent()).toContain(
+        'The user may be referring to one of these teams: LSU (SEC), Clemson (ACC), Auburn (SEC). Ask them to clarify which team they mean.'
+      );
+    });
+
+    it('runs no simulation before it knows which', async () => {
+      await ask('What if the Tigers win out?', 'sec');
+
+      expect(mockAsk.mock.calls[0][2]).toBeUndefined();
+    });
+
+    it('tells the model which one the page has', async () => {
+      await ask('What if the Tigers win out?', 'acc');
+
+      expect(getQuestionSent()).toContain('The team the user means is Clemson.');
+    });
+
+    it.each([
+      ['simulates the one in the conference', 'acc', 'That scenario changes no games'],
+      ['simulates none when two are', 'sec', '"Tigers" could be LSU or Auburn. Ask the user'],
+    ])('%s', async (_name, page, result) => {
+      mockAsk.mockResolvedValueOnce(
+        callTool('simulate_scenario', '{"scenario":"team_wins_out","team":"Tigers"}')
+      );
+
+      await ask('How would the Tigers do?', page);
+
+      expect(mockAsk.mock.calls[1][0].at(-1)?.content).toContain(result);
+    });
+  });
+
+  it.each([
+    ['no league is known', 'What if all home teams win?', undefined, true],
+    ['the page has one', 'What if all home teams win?', 'sec', false],
+    ['the question names the NFL', 'What if all NFL home teams win?', undefined, false],
+  ])('asks for the league only when %s', async (_name, message, page, expected) => {
+    await ask(message, page);
+
+    expect(getQuestionSent().includes('the question names no league')).toBe(expected);
   });
 
   it('logs an answer that fails partway once, with none of the question', async () => {
