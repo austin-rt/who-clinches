@@ -39,7 +39,12 @@ describe('identifyTeam', () => {
       'Big 12',
       '"Tigers" could be Auburn or LSU or Clemson. Ask the user which one they mean.',
     ],
-    ['nobody for a word no team has', 'xyzzyplugh', 'SEC', 'Could not identify team "xyzzyplugh"'],
+    [
+      'nobody for a name that is only a little like one',
+      'LA Tech',
+      'SEC',
+      'Could not identify team "LA Tech". Use its full school name.',
+    ],
   ])('takes %s', (_name, query, conference, expected) => {
     expect(identify(query, conference)).toBe(expected);
   });

@@ -34,7 +34,7 @@ import {
   type ModelTool,
   type ToolCall,
 } from '@/lib/chat/free-models';
-import { ASKS_WHICH_TEAMS_CAN_WIN, pickLeague, type LeagueChoice } from '@/lib/chat/pick-league';
+import { ASKS_WHICH_TEAMS_CAN, pickLeague, type LeagueChoice } from '@/lib/chat/pick-league';
 import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
 
@@ -220,7 +220,7 @@ const executeSimulateTool = async (
     }
     totalResolved = Object.keys(overridesMap).length;
   } else if (scenario === 'flip_results') {
-    presetLabel = 'all results flipped';
+    presetLabel = 'every result so far is reversed';
     for (const g of confGames.filter((g) => g.completed)) {
       const homeWon = (g.home.score ?? 0) > (g.away.score ?? 0);
       overridesMap[g._id] = homeWon
@@ -287,7 +287,7 @@ const executeSimulateTool = async (
 
     resultParts.push(
       `CHAMPIONSHIP GAME: ${champ1} vs ${champ2}\n\n` +
-        `Full ${conf.toUpperCase()} standings${presetLabel ? ` (${presetLabel}, ${totalResolved} games)` : ` (${totalResolved} games overridden)`}:\n${standingsLines.join('\n')}`
+        `Full ${conf.toUpperCase()} standings (${presetLabel || `${totalResolved} games overridden`}):\n${standingsLines.join('\n')}`
     );
   }
 
@@ -323,22 +323,17 @@ const getStandings = async (league: unknown): Promise<string> => {
   return data ? formatConferenceContext(data) : 'That conference could not be loaded.';
 };
 
-const describeSubject = (
-  message: string,
-  { conf, wantsNfl, teams, couldBe }: LeagueChoice
-): string => {
+const describeSubject = ({ conf, wantsNfl, teams, couldBe }: LeagueChoice): string => {
   if (couldBe.length > 0) {
     return (
       `The user may be referring to one of these teams: ${couldBe.join(', ')}. ` +
       'Ask them to clarify which team they mean.'
     );
   }
-  const isWrittenOut = ({ school }: LeagueChoice['teams'][number]) =>
-    message.toLowerCase().includes(school.toLowerCase());
-  if (!teams.every(isWrittenOut)) {
-    return `The user means ${teams.map((t) => t.school).join(' and ')}. Use the school name in every lookup and simulation.`;
+  if (teams.length > 0) {
+    return `College teams the user means: ${teams.map((t) => t.school).join(', ')}. Use the school name in every lookup and simulation.`;
   }
-  if (conf || wantsNfl || teams.length > 0) return '';
+  if (conf || wantsNfl) return '';
   return (
     'The user is on the home page and the question names no league. If it names no team either, and the answer differs from league to league, as standings, schedules, eliminated teams and what-ifs do, ' +
     'your whole answer is one short question asking which they mean: the NFL, or which college conference.'
@@ -465,7 +460,7 @@ export const POST = async (request: NextRequest) => {
       await getTeamMatcher()
     );
     const { conf, wantsNfl, teams, couldBe } = choice;
-    const subjectNote = describeSubject(message, choice);
+    const subjectNote = describeSubject(choice);
 
     const confMeta = conf ? CFB_CONFERENCE_METADATA[conf] : null;
     const season = clientSeason ?? (await getDefaultSeasonFromCfbd());
@@ -762,7 +757,7 @@ export const POST = async (request: NextRequest) => {
     const whatIfTool = conf ? simulateTool : simulateNflTool;
     const mustSimulate =
       WHAT_IF.test(message) &&
-      !ASKS_WHICH_TEAMS_CAN_WIN.test(message) &&
+      !ASKS_WHICH_TEAMS_CAN.test(message) &&
       couldBe.length === 0 &&
       tools.includes(whatIfTool);
 

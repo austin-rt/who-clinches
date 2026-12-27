@@ -416,6 +416,24 @@ describe('POST /api/chat', () => {
     expect([before, cleaned.mock.calls.length]).toEqual([[1, 0], 1]);
   });
 
+  it('waits for the message to be back when the model ends first', async () => {
+    const refund = holdBack<void>();
+    const model = holdBack<ModelAnswer>();
+    jest.mocked(refundUsage).mockReturnValueOnce(refund.held);
+    mockAsk.mockReturnValue(model.held);
+    const response = await post('Who leads?', 'sec');
+    const cleaned = watchCleanUp();
+
+    void response.body?.cancel();
+    model.release(reply({ text: 'Alabama leads.' }));
+    await letItRun();
+    const before = cleaned.mock.calls.length;
+    refund.release();
+    await letItRun();
+
+    expect([before, cleaned.mock.calls.length]).toEqual([0, 1]);
+  });
+
   describe('with a nickname that several teams share', () => {
     beforeEach(() => {
       const tigers = [
@@ -443,7 +461,7 @@ describe('POST /api/chat', () => {
     it('tells the model which one the page has', async () => {
       await ask('What if the Tigers win out?', 'acc');
 
-      expect(getQuestionSent()).toContain('The user means Clemson.');
+      expect(getQuestionSent()).toContain('College teams the user means: Clemson.');
     });
 
     it('reads a single game by the teams of the conference', async () => {
@@ -462,7 +480,7 @@ describe('POST /api/chat', () => {
     });
 
     it.each([
-      ['simulates the one in the conference', 'acc', '(Clemson wins out, 1 games)'],
+      ['simulates the one in the conference', 'acc', '(Clemson wins out):'],
       ['simulates none when two are', 'sec', '"Tigers" could be LSU or Auburn. Ask the user'],
     ])('%s', async (_name, page, result) => {
       loadGame({ completed: false, home: { teamId: '4' }, away: { teamId: '9' } });

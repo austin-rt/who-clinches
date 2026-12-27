@@ -1,5 +1,3 @@
-import Fuse, { type IFuseOptions } from 'fuse.js';
-
 export interface TeamIndexEntry {
   id: number;
   school: string;
@@ -7,22 +5,6 @@ export interface TeamIndexEntry {
   abbreviation: string;
   alternateNames: string[];
   conference: string | null;
-}
-
-const fuseOptions: IFuseOptions<TeamIndexEntry> = {
-  keys: [
-    { name: 'school', weight: 0.35 },
-    { name: 'mascot', weight: 0.25 },
-    { name: 'abbreviation', weight: 0.2 },
-    { name: 'alternateNames', weight: 0.2 },
-  ],
-  threshold: 0.35,
-  includeScore: true,
-};
-
-export interface FuzzyMatchResult {
-  team: TeamIndexEntry;
-  score: number;
 }
 
 export interface NamedTeams {
@@ -38,8 +20,8 @@ const toNamePattern = (name: string): RegExp => {
 };
 
 const MISSPELLED_NAME_LENGTH = 6;
-const LONG_NAME_LENGTH = 10;
-const WORDS_CLOSE_TO_A_NAME = ['sooner', 'tiers', 'pursue'];
+const LONG_NAME_LENGTH = 8;
+const WORDS_CLOSE_TO_A_NAME = ['sooner', 'tiers', 'pursue', 'standard'];
 
 const countEdits = (a: string, b: string): number => {
   const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
@@ -58,15 +40,20 @@ const countEdits = (a: string, b: string): number => {
   return rows[a.length][b.length];
 };
 
-const isMisspelling = (words: string, name: string): boolean =>
-  !WORDS_CLOSE_TO_A_NAME.includes(words) &&
-  name.length >= MISSPELLED_NAME_LENGTH &&
-  words[0] === name[0] &&
-  countEdits(words, name) <= (name.length >= LONG_NAME_LENGTH ? 2 : 1);
+const countWords = (text: string): number => text.split(' ').length;
+
+const isMisspelling = (words: string, name: string, isSchool: boolean): boolean => {
+  const canHaveTwoEdits =
+    isSchool && name.length >= LONG_NAME_LENGTH && countWords(words) === countWords(name);
+  return (
+    !WORDS_CLOSE_TO_A_NAME.includes(words) &&
+    name.length >= MISSPELLED_NAME_LENGTH &&
+    words[0] === name[0] &&
+    countEdits(words, name) <= (canHaveTwoEdits ? 2 : 1)
+  );
+};
 
 export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
-  const fuse = new Fuse(teams, fuseOptions);
-
   const teamsByName = new Map<string, NamedTeams>();
   for (const team of teams) {
     for (const name of [team.school, team.mascot, ...team.alternateNames]) {
@@ -96,14 +83,20 @@ export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
   };
 
   const findMisspelledTeams = (query: string): NamedTeams[] => {
-    const words = query.toLowerCase().match(/[a-z&]+/g) ?? [];
-    const phrases = [3, 2, 1].flatMap((size) =>
-      words.slice(0, words.length - size + 1).map((_, i) => words.slice(i, i + size).join(' '))
-    );
-    return names
-      .filter(({ name, teams: named }) => named.some((t) => [t.school, t.mascot].includes(name)))
-      .filter(({ name }) => phrases.some((phrase) => isMisspelling(phrase, name.toLowerCase())))
-      .map(({ name, teams: named }) => ({ name, teams: named }));
+    let rest = (query.toLowerCase().match(/[a-z&]+/g) ?? []).join(' ');
+    return names.flatMap(({ name, teams: named }) => {
+      const isSchool = named.some((team) => team.school === name);
+      if (!isSchool && !named.some((team) => team.mascot === name)) return [];
+      const words = rest.split(' ');
+      const phrase = [3, 2, 1]
+        .flatMap((size) =>
+          words.slice(0, words.length - size + 1).map((_, i) => words.slice(i, i + size).join(' '))
+        )
+        .find((candidate) => isMisspelling(candidate, name.toLowerCase(), isSchool));
+      if (!phrase) return [];
+      rest = ` ${rest} `.replace(` ${phrase} `, ' | ').trim();
+      return [{ name, teams: named }];
+    });
   };
 
   const findCandidates = (query: string): TeamIndexEntry[] => {
@@ -115,42 +108,5 @@ export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
     }, longest.teams);
   };
 
-  return {
-    findNamedTeams,
-    findMisspelledTeams,
-    findCandidates,
-
-    search: (query: string, limit: number = 5): FuzzyMatchResult[] =>
-      fuse.search(query, { limit }).map((r) => ({ team: r.item, score: r.score ?? 1 })),
-
-    bestMatch: (query: string): FuzzyMatchResult | null => {
-      const [named] = findCandidates(query);
-      if (named) return { team: named, score: 0 };
-
-      const direct = fuse.search(query, { limit: 1 });
-      if (direct.length > 0 && (direct[0].score ?? 1) < 0.15) {
-        return { team: direct[0].item, score: direct[0].score ?? 1 };
-      }
-
-      const words = query
-        .replace(/[^a-zA-Z\s]/g, '')
-        .split(/\s+/)
-        .filter(Boolean);
-      let best: FuzzyMatchResult | null = null;
-      for (let len = 3; len >= 1; len--) {
-        for (let i = 0; i <= words.length - len; i++) {
-          const ngram = words.slice(i, i + len).join(' ');
-          if (ngram.length < 2) continue;
-          const results = fuse.search(ngram, { limit: 1 });
-          if (results.length > 0) {
-            const score = results[0].score ?? 1;
-            if (!best || score < best.score) {
-              best = { team: results[0].item, score };
-            }
-          }
-        }
-      }
-      return best;
-    },
-  };
+  return { findNamedTeams, findMisspelledTeams, findCandidates };
 };

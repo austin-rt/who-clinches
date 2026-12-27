@@ -62,47 +62,6 @@ const TEAMS: TeamIndexEntry[] = [
 describe('createTeamMatcher', () => {
   const matcher = createTeamMatcher(TEAMS);
 
-  it('matches by school name', () => {
-    const result = matcher.bestMatch('Alabama');
-    expect(result).not.toBeNull();
-    expect(result!.team.school).toBe('Alabama');
-  });
-
-  it('matches by mascot', () => {
-    const result = matcher.bestMatch('Buckeyes');
-    expect(result).not.toBeNull();
-    expect(result!.team.school).toBe('Ohio State');
-  });
-
-  it('matches by abbreviation', () => {
-    const result = matcher.bestMatch('OSU');
-    expect(result).not.toBeNull();
-    expect(result!.team.school).toBe('Ohio State');
-  });
-
-  it('handles typos', () => {
-    const result = matcher.bestMatch('Alabma');
-    expect(result).not.toBeNull();
-    expect(result!.team.school).toBe('Alabama');
-  });
-
-  it('matches Ole Miss', () => {
-    const result = matcher.bestMatch('Ole Miss');
-    expect(result).not.toBeNull();
-    expect(result!.team.school).toBe('Ole Miss');
-  });
-
-  it.each([
-    ['How did Texas A&M finish?', 'Texas A&M'],
-    ['how did texas finish against ohio state', 'Ohio State'],
-    ['Did ALA beat anybody?', 'Alabama'],
-  ])('takes the longest name written out in %s', (question, school) => {
-    expect(matcher.bestMatch(question)).toEqual({
-      team: expect.objectContaining({ school }),
-      score: 0,
-    });
-  });
-
   it('finds every team written out, each name once', () => {
     const named = matcher.findNamedTeams('Did Texas A&M or the Buckeyes beat Texas?');
     expect(named.map(({ name, teams }) => [name, teams.map((t) => t.school)])).toEqual([
@@ -158,26 +117,17 @@ describe('createTeamMatcher', () => {
   });
 
   it('does not take a short abbreviation for a word in lower case', () => {
-    expect(matcher.bestMatch('did they miss the bowl?')?.score).not.toBe(0);
-  });
-
-  it('returns null for completely unrelated queries', () => {
-    const result = matcher.bestMatch('xyzzyplugh');
-    expect(result).toBeNull();
-  });
-
-  it('returns multiple results with search', () => {
-    const results = matcher.search('Texas', 3);
-    expect(results.length).toBeGreaterThanOrEqual(2);
-    const schools = results.map((r) => r.team.school);
-    expect(schools).toContain('Texas');
-    expect(schools).toContain('Texas A&M');
+    expect(matcher.findNamedTeams('did they miss the bowl?')).toEqual([]);
   });
 
   it.each([
     ['a letter left out', 'What if Alabma loses?', ['Alabama']],
     ['two letters swapped', 'How is alabmaa doing?', ['Alabama']],
-    ['two letters wrong in a long name', 'Did the Volanteirs win?', ['Tennessee']],
+    ['two letters wrong in a school', 'What if Oklohama loses?', ['Oklahoma']],
+    ['no nickname with two letters wrong', 'Did the Volanteirs win?', []],
+    ['the longer of two schools it is close to', 'Can Texs A&M win?', ['Texas A&M']],
+    ['two misspelled teams', 'Tenesee or ohoi state?', ['Ohio State', 'Tennessee']],
+    ['no school two letters off in more words', 'Can okla hom win?', []],
     ['a name of several words', 'Can ohio stat win?', ['Ohio State']],
     ['no short name', 'What if Texs loses?', []],
     ['no name that starts with another letter', 'Did the Tuckeyes win?', []],
