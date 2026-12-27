@@ -1,32 +1,17 @@
 import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
+import type { useSignInLink } from '@/app/hooks/useSignInLink';
+
+type SignInLink = ReturnType<typeof useSignInLink>;
 
 interface ChatFooterProps {
-  authToast: string | null;
   providerLimit: boolean;
   windowResetsAt: number | null;
   countdown: string;
   email: string | null;
-  authEmail: string;
-  authSending: boolean;
-  authSent: boolean;
+  signInLink: SignInLink;
   isMaintainer: boolean;
   usage: { freeRemaining: number; creditsRemaining: number } | null;
-  onAuthEmailChange: (email: string) => void;
-  onSendMagicLink: () => void;
 }
-
-const AuthToast = ({ message }: { message: string | null }) => {
-  if (!message) return null;
-
-  return (
-    <div
-      className="border-t border-base-300 px-4 py-2 text-center text-xs text-success"
-      data-testid="auth-toast"
-    >
-      {message}
-    </div>
-  );
-};
 
 const ProviderLimitNotice = ({ visible }: { visible: boolean }) => {
   if (!visible) return null;
@@ -42,20 +27,10 @@ const ProviderLimitNotice = ({ visible }: { visible: boolean }) => {
   );
 };
 
-const SignInForm = ({
-  authEmail,
-  authSending,
-  authSent,
-  onAuthEmailChange,
-  onSendMagicLink,
-}: {
-  authEmail: string;
-  authSending: boolean;
-  authSent: boolean;
-  onAuthEmailChange: (email: string) => void;
-  onSendMagicLink: () => void;
-}) => {
-  if (authSent) {
+const SignInForm = ({ signInLink }: { signInLink: SignInLink }) => {
+  const { address, setAddress, sending, sent, error, send } = signInLink;
+
+  if (sent) {
     return <p className="text-center text-xs text-success">Check your email for a sign-in link.</p>;
   }
 
@@ -67,19 +42,26 @@ const SignInForm = ({
       <div className="flex gap-2">
         <input
           type="email"
-          value={authEmail}
-          onChange={(e) => onAuthEmailChange(e.target.value)}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
           placeholder="Email"
+          data-testid="chat-sign-in-email"
           className="flex-1 rounded-md border border-base-300 bg-base-100 px-3 py-1.5 text-sm"
         />
         <button
-          onClick={onSendMagicLink}
-          disabled={authSending || !authEmail}
+          onClick={() => void send()}
+          disabled={sending || !address}
+          data-testid="chat-sign-in-submit"
           className="btn btn-primary btn-sm whitespace-nowrap rounded-md"
         >
-          {authSending ? '...' : 'Send link'}
+          {sending ? '...' : 'Send link'}
         </button>
       </div>
+      {error && (
+        <p role="alert" className="text-center text-xs text-error" data-testid="chat-sign-in-error">
+          {error}
+        </p>
+      )}
     </>
   );
 };
@@ -89,21 +71,13 @@ const WindowRateLimit = ({
   providerLimit,
   countdown,
   email,
-  authEmail,
-  authSending,
-  authSent,
-  onAuthEmailChange,
-  onSendMagicLink,
+  signInLink,
 }: {
   windowResetsAt: number | null;
   providerLimit: boolean;
   countdown: string;
   email: string | null;
-  authEmail: string;
-  authSending: boolean;
-  authSent: boolean;
-  onAuthEmailChange: (email: string) => void;
-  onSendMagicLink: () => void;
+  signInLink: SignInLink;
 }) => {
   if (!windowResetsAt || providerLimit) return null;
 
@@ -114,13 +88,7 @@ const WindowRateLimit = ({
       </p>
       {!email ? (
         <div className="space-y-2">
-          <SignInForm
-            authEmail={authEmail}
-            authSending={authSending}
-            authSent={authSent}
-            onAuthEmailChange={onAuthEmailChange}
-            onSendMagicLink={onSendMagicLink}
-          />
+          <SignInForm signInLink={signInLink} />
           <a
             href="https://buymeacoffee.com/whoclinches"
             target="_blank"
@@ -210,32 +178,22 @@ const UsageDisplay = ({
 };
 
 const ChatFooter = ({
-  authToast,
   providerLimit,
   windowResetsAt,
   countdown,
   email,
-  authEmail,
-  authSending,
-  authSent,
+  signInLink,
   isMaintainer,
   usage,
-  onAuthEmailChange,
-  onSendMagicLink,
 }: ChatFooterProps) => (
   <>
-    <AuthToast message={authToast} />
     <ProviderLimitNotice visible={providerLimit} />
     <WindowRateLimit
       windowResetsAt={windowResetsAt}
       providerLimit={providerLimit}
       countdown={countdown}
       email={email}
-      authEmail={authEmail}
-      authSending={authSending}
-      authSent={authSent}
-      onAuthEmailChange={onAuthEmailChange}
-      onSendMagicLink={onSendMagicLink}
+      signInLink={signInLink}
     />
     <MaintainerBadge visible={isMaintainer} />
     <UsageDisplay

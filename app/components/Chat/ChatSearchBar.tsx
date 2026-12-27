@@ -56,17 +56,24 @@ const ChatSearchBar = ({ geoTeamName, fallbackTeamName, onOpen, onSubmit }: Chat
     <div className="mx-auto w-full max-w-md">
       <div className="chat-search-bar" role="presentation">
         <HiSparkles className="h-4 w-4 shrink-0 text-primary dark:text-accent" />
-        <input
-          ref={inputRef}
-          type="text"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          maxLength={500}
-          className="chat-search-input"
-          data-testid="chat-trigger"
-        />
+        <div className="chat-search-field">
+          {!value && (
+            <span aria-hidden="true" className="chat-search-example" data-testid="chat-example">
+              {placeholder}
+            </span>
+          )}
+          <input
+            ref={inputRef}
+            type="text"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={handleKeyDown}
+            aria-label={placeholder}
+            maxLength={500}
+            className="chat-search-input"
+            data-testid="chat-trigger"
+          />
+        </div>
         <button type="button" onClick={handleSubmit} className="chat-search-send" aria-label="Send">
           <IoSendOutline className="h-4 w-4 -rotate-45" />
         </button>

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
-import { DELETE, POST } from '@/app/api/chat/auth/route';
+import { DELETE, GET as askWhoIsSignedIn, POST } from '@/app/api/chat/auth/route';
 import { GET } from '@/app/auth/verify/route';
+import { signId } from '@/lib/chat/identity';
 
 interface StoredLink {
   token: string;
@@ -12,6 +13,7 @@ interface StoredLink {
 
 let mockLinks: StoredLink[] = [];
 const mockSendEmail = jest.fn();
+const mockFindUser = jest.fn();
 const mockCreateSession = jest.fn();
 const mockDeleteSession = jest.fn();
 
@@ -26,6 +28,10 @@ jest.mock('@/lib/db/client', () => ({
             (link) => link.email === where.email && link.createdAt > where.createdAt.gt
           ).length
         ),
+      deleteMany: ({ where }: { where: { token: string } }) => {
+        mockLinks = mockLinks.filter((link) => link.token !== where.token);
+        return Promise.resolve();
+      },
       updateManyAndReturn: ({
         where,
         data,
@@ -45,7 +51,7 @@ jest.mock('@/lib/db/client', () => ({
         ),
     },
     chatUser: {
-      findUnique: () => Promise.resolve(null),
+      findUnique: (...args: unknown[]) => mockFindUser(...args),
       upsert: () => Promise.resolve({ id: 'user-1', anonymousId: 'visitor-1' }),
       update: () => Promise.resolve({ id: 'user-1', anonymousId: 'visitor-1' }),
     },
@@ -67,6 +73,11 @@ const askForLink = (email: string) =>
     })
   );
 
+const askWithCookie = (cookie: string) =>
+  askWhoIsSignedIn(
+    new NextRequest('https://example.com/api/chat/auth', { headers: cookie ? { cookie } : {} })
+  );
+
 const openLink = (token: string) =>
   GET(new NextRequest(`https://example.com/auth/verify?token=${token}`));
 
@@ -83,6 +94,7 @@ describe('signing in by email', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFindUser.mockReset().mockResolvedValue(null);
     mockLinks = [];
     process.env = {
       ...originalEnv,
@@ -151,6 +163,41 @@ describe('signing in by email', () => {
     mockSendEmail.mockRejectedValueOnce(new Error('Resend error: 500'));
 
     expect((await askForLink('fan@example.com')).status).toBe(500);
+  });
+
+  it('sends a link at once after an email that could not be sent', async () => {
+    mockSendEmail.mockRejectedValueOnce(new Error('Resend error: 500'));
+    await askForLink('fan@example.com');
+
+    expect((await askForLink('fan@example.com')).status).toBe(200);
+  });
+
+  it('tells a signed-in browser its address, which no cache keeps', async () => {
+    mockFindUser.mockImplementation(({ where }) =>
+      Promise.resolve(where.anonymousId === 'visitor-1' ? { email: 'fan@example.com' } : null)
+    );
+    const response = await askWithCookie(`cid=${signId('visitor-1')}`);
+
+    expect([await response.json(), response.headers.get('cache-control')]).toEqual([
+      { email: 'fan@example.com' },
+      'no-store',
+    ]);
+  });
+
+  it('tells a visitor who never signed in that no address is signed in', async () => {
+    mockFindUser.mockResolvedValue({ email: null });
+
+    expect(await (await askWithCookie(`cid=${signId('visitor-1')}`)).json()).toEqual({
+      email: null,
+    });
+  });
+
+  it.each([
+    ['no cookie', ''],
+    ['a made-up cookie', 'cid=visitor-1.0000000000000000'],
+  ])('reads nobody from the database with %s', async (_, cookie) => {
+    expect(await (await askWithCookie(cookie)).json()).toEqual({ email: null });
+    expect(mockFindUser).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -18,6 +18,8 @@ const createStore = (email: string | null = null) =>
         sessions: [],
         activeSessionIndex: 0,
         email,
+        signInLinkSent: false,
+        isMaintainer: false,
         usage: null,
         history: [],
         drawerOpen: false,
@@ -27,6 +29,7 @@ const createStore = (email: string | null = null) =>
 
 const renderWithStore = (email: string | null = null) => {
   const store = createStore(email);
+  globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => ({ email }) });
   return render(
     <Provider store={store}>
       <UserMenu isNonProd={false} />
@@ -60,7 +63,6 @@ describe('UserMenu', () => {
   });
 
   it('loads the open page again once signed out', async () => {
-    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true });
     renderWithStore('user@test.com');
     fireEvent.click(screen.getByLabelText('User menu'));
     fireEvent.click(screen.getByText('Sign out'));
