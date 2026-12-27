@@ -64,7 +64,7 @@ const OGImage = async ({ params }: { params: Promise<{ id: string }> }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div style={{ fontSize: 40, fontWeight: 700 }}>
-              {snapshot.conf.toUpperCase()} {snapshot.season}
+              {`${snapshot.conf.toUpperCase()} ${snapshot.season}`}
             </div>
             <div style={{ fontSize: 20, color: '#a0a0b0' }}>Simulation Results</div>
           </div>
@@ -109,11 +109,13 @@ const OGImage = async ({ params }: { params: Promise<{ id: string }> }) => {
                 fontSize: 20,
               }}
             >
-              <span style={{ width: '28px', textAlign: 'right', color: '#a0a0b0' }}>{s.rank}.</span>
+              <span
+                style={{ width: '28px', textAlign: 'right', color: '#a0a0b0' }}
+              >{`${s.rank}.`}</span>
               {s.logo && <img src={s.logo} alt="" width={24} height={24} />}
               <span>{s.displayName}</span>
               <span style={{ color: '#a0a0b0' }}>
-                ({s.confRecord.wins}-{s.confRecord.losses})
+                {`(${s.confRecord.wins}-${s.confRecord.losses})`}
               </span>
             </div>
           ))}
