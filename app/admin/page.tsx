@@ -201,7 +201,7 @@ export default function AdminPage() {
   const isPreview = config.environment === 'preview';
 
   return (
-    <div className="mx-auto space-y-6 px-8">
+    <div className="mx-auto space-y-6 px-4 sm:px-8">
       <h1 className="text-2xl font-bold">Admin Dashboard</h1>
 
       {actionMessage && (
@@ -442,7 +442,7 @@ const Card = ({
   children: React.ReactNode;
 }) => {
   return (
-    <div className="rounded-lg border border-stroke bg-base-200 p-5">
+    <div className="rounded-lg border border-stroke bg-base-200 p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-semibold">{title}</h2>
