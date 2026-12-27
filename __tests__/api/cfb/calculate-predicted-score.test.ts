@@ -190,6 +190,18 @@ describe('calculatePredictedScore', () => {
   });
 
   describe('Edge Cases', () => {
+    it('raises a losing score below zero to zero and keeps the margin', () => {
+      const game = createReshapedGame('pre', null, null, -35, '25');
+
+      const result = calculatePredictedScore(
+        game,
+        createTeamForPrediction(28),
+        createTeamForPrediction(24)
+      );
+
+      expect(result).toEqual({ home: 35, away: 0 });
+    });
+
     it('never produces a tie score', () => {
       const testCases = [
         { homeAvg: 28, awayAvg: 25, spread: null },

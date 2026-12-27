@@ -19,20 +19,22 @@ const ShareButton = ({ simulateResponse, overrides }: ShareButtonProps) => {
   const sportParam = params.sport as string;
   const confParam = params.conf as string;
   const season = useAppSelector((state) => state.app.season);
-  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [share, setShare] = useState<{ key: string; url: string } | null>(null);
   const [copied, setCopied] = useState(false);
-  const fetchedHashRef = useRef<string | null>(null);
+  const requestedKeyRef = useRef<string | null>(null);
 
   const sport = isValidSport(sportParam) ? (sportParam as SportSlug) : null;
   const isValid = sport !== null && isValidConference(confParam, sport);
   const conf = isValid ? confParam : null;
 
+  const key = JSON.stringify({ season, overrides, simulateResponse });
+  const shareUrl = share?.key === key ? share.url : null;
+
   useEffect(() => {
     if (!simulateResponse || !sport || !conf || !season) return;
 
-    const hash = JSON.stringify({ season, overrides, simulateResponse });
-    if (fetchedHashRef.current === hash) return;
-    fetchedHashRef.current = hash;
+    if (requestedKeyRef.current === key) return;
+    requestedKeyRef.current = key;
 
     void fetch(`/api/share/${sport}/${conf}`, {
       method: 'POST',
@@ -44,10 +46,10 @@ const ShareButton = ({ simulateResponse, overrides }: ShareButtonProps) => {
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.url) setShareUrl(data.url);
+        if (data?.url && requestedKeyRef.current === key) setShare({ key, url: data.url });
       })
       .catch(() => {});
-  }, [simulateResponse, sport, conf, season, overrides]);
+  }, [simulateResponse, sport, conf, season, overrides, key]);
 
   if (!shareUrl || !conf || !season) return null;
 
