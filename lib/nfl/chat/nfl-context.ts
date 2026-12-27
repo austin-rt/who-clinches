@@ -97,13 +97,6 @@ const formatTie = ({ procedure, teams, steps }: NflTieLog): string => {
   return `${list(teams)} (${procedure} tie): ${decided.join(', then ')}.${tried}`;
 };
 
-const NFL_WORDS = new RegExp(
-  `\\b(nfl|afc|nfc|super bowl|wild ?cards?|niners|${NFL_TEAMS.map((t) => t.name).join('|')})\\b`,
-  'i'
-);
-
-export const mentionsNfl = (message: string): boolean => NFL_WORDS.test(message);
-
 export const formatNflContext = (games: NflGame[], season: number): string => {
   const played = games.filter((g) => g.completed);
   const { bracket, divisionStandings, tieLogs } = runNflSimulation(played, season);

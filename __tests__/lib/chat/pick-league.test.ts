@@ -1,0 +1,105 @@
+import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
+import { pickLeague } from '@/lib/chat/pick-league';
+
+const makeTeam = (
+  id: number,
+  school: string,
+  conference: string,
+  mascot: string,
+  alternateNames: string[] = []
+) => ({ id, school, conference, mascot, alternateNames, abbreviation: `T${id}` });
+
+const matcher = createTeamMatcher([
+  makeTeam(1, 'Alabama', 'SEC', 'Crimson Tide', ['ALA']),
+  makeTeam(2, 'Auburn', 'SEC', 'Tigers'),
+  makeTeam(3, 'LSU', 'SEC', 'Tigers'),
+  makeTeam(4, 'Clemson', 'ACC', 'Tigers'),
+  makeTeam(5, 'Louisville', 'ACC', 'Cardinals'),
+  makeTeam(6, 'Ohio', 'Mid-American', 'Bobcats'),
+  makeTeam(7, 'Ohio State', 'Big Ten', 'Buckeyes'),
+  makeTeam(8, 'Michigan', 'Big Ten', 'Wolverines'),
+  makeTeam(9, 'Oklahoma State', 'Big 12', 'Cowboys'),
+  makeTeam(10, 'Houston', 'Big 12', 'Cougars'),
+  makeTeam(11, 'Kansas', 'Big 12', 'Jayhawks'),
+  makeTeam(12, 'Southern Miss', 'Sun Belt', 'Golden Eagles'),
+  makeTeam(13, 'Massachusetts', 'Mid-American', 'Minutemen', ['UMass', 'Massachusetts']),
+]);
+
+const pick = (message: string, page?: string, earlier: string[] = []) => {
+  const { conf, wantsNfl } = pickLeague(message, earlier, page, matcher);
+  return [conf, wantsNfl];
+};
+const pickTeams = (message: string, page?: string) => {
+  const { team, ambiguousTeams } = pickLeague(message, [], page, matcher);
+  return [team?.school, ambiguousTeams.map((t) => t.school)];
+};
+
+describe('pickLeague', () => {
+  it.each([
+    ['the page when nothing is named', 'Who leads?', 'mac', 'mac'],
+    ['no league at all from the home page', 'Who leads?', undefined, null],
+    ['the conference named, over the page', 'Who won the Big 12?', 'sec', 'big12'],
+    ['the conference named, over a team', 'Did Alabama play a Big 12 team?', 'sec', 'big12'],
+    ['the conference of a team from elsewhere', 'What if Ohio State loses?', 'sec', 'b1g'],
+    ['the page when one of two teams is in it', 'Can Alabama catch Ohio State?', 'sec', 'sec'],
+    ['the college team on the NFL page', 'What if Michigan loses?', 'NFL', 'b1g'],
+    ['a team whose name is misspelled', 'Massachusets', undefined, 'mac'],
+    ['the page over a misspelled team from elsewhere', 'Massachusets', 'sec', 'sec'],
+    ['a college nickname the page has', 'What if the Cowboys win out?', 'big12', 'big12'],
+    ['a school with an NFL nickname', 'What if the Louisville Cardinals win?', 'sec', 'acc'],
+    ['a nickname inside a longer one', 'Did the Golden Eagles win?', undefined, 'sunbelt'],
+  ])('takes %s', (_name, message, page, conf) => {
+    expect(pick(message, page)).toEqual([conf, false]);
+  });
+
+  it.each([
+    ['its own words', 'Who are the AFC wild cards?', 'sec'],
+    ['a team nobody in college shares', 'Did the Bills clinch?', 'sec'],
+    ['a shared nickname on another page', 'What if the Cowboys win out?', 'sec'],
+    ['a full name on the page of its nickname', 'Did the Arizona Cardinals win?', 'acc'],
+    ['a city that is also a school, with a team', 'Did the Houston Texans win?', 'big12'],
+    ['a city that is also a school, on its page', 'What if Houston loses?', 'NFL'],
+    ['a city that starts like a school', 'Can Kansas City get the 1 seed?', 'NFL'],
+    ['its page when nothing is named', 'Who has the 1 seed?', 'NFL'],
+  ])('takes the NFL for %s', (_name, message, page) => {
+    expect(pick(message, page)).toEqual([null, true]);
+  });
+
+  it('takes both leagues when both are named', () => {
+    expect(pick('Who is better, the Bills or Alabama?', 'mac')).toEqual(['sec', true]);
+  });
+
+  it.each([
+    ['the team named by its school', 'How are the LSU Tigers doing?', undefined, 'LSU', []],
+    [
+      'nobody for a nickname three share',
+      'How are the Tigers doing?',
+      undefined,
+      undefined,
+      ['Auburn', 'LSU', 'Clemson'],
+    ],
+    ['the one on the page', 'Did the Tigers win?', 'acc', 'Clemson', []],
+    ['nobody for two on the page', 'Did the Tigers win?', 'sec', undefined, ['Auburn', 'LSU']],
+    ['no team when none is named', 'Who leads?', 'sec', undefined, []],
+  ])('names %s', (_name, message, page, team, ambiguous) => {
+    expect(pickTeams(message, page)).toEqual([team, ambiguous]);
+  });
+
+  it.each([
+    ['the conference that teams with one nickname share', 'sec', 'sec'],
+    ['the page when they are in different conferences', 'mac', 'mac'],
+  ])('takes %s', (_name, page, conf) => {
+    expect(pick('Did the Tigers win?', page)).toEqual([conf, false]);
+  });
+
+  it.each([
+    ['the last team named', ['How is Michigan?', 'Did the Bills win?', 'Thanks'], [null, true]],
+    ['the page when none was', ['Thanks'], ['sec', false]],
+  ])('reads "they" as %s', (_name, earlier, expected) => {
+    expect(pick('What if they lose?', 'sec', earlier)).toEqual(expected);
+  });
+
+  it('leaves earlier questions out when the message does not refer to one', () => {
+    expect(pick('Who leads?', 'sec', ['How is Michigan?'])).toEqual(['sec', false]);
+  });
+});

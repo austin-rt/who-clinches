@@ -2,7 +2,7 @@ import { NFL_TEAMS, type NflTeamMeta } from '@/lib/nfl/constants';
 import { formatProjection } from '@/lib/nfl/chat/nfl-context';
 import { runNflSimulation, type NflOverride } from '@/lib/nfl/runNflSimulation';
 import { formatRecord } from '@/lib/nfl/tiebreaker-rules/helpers';
-import type { NflGame } from '@/lib/nfl/types';
+import type { NflGame, NflSimulateResponse } from '@/lib/nfl/types';
 
 export interface NflScenario {
   scenario?: string;
@@ -25,6 +25,29 @@ const hasTeam = (game: NflGame, team: NflTeamMeta): boolean =>
 
 const pickHomeWin = (homeWins: boolean): NflOverride =>
   homeWins ? { homeScore: 1, awayScore: 0 } : { homeScore: 0, awayScore: 1 };
+
+const WHOLE_SEASON: Record<string, { label: string; pick: (game: NflGame) => NflOverride | null }> =
+  {
+    home_wins: {
+      label: 'the home team wins every game of the season',
+      pick: () => pickHomeWin(true),
+    },
+    away_wins: {
+      label: 'the away team wins every game of the season',
+      pick: () => pickHomeWin(false),
+    },
+    favorites_win: { label: 'the favorites win every game left', pick: () => null },
+    flip_results: {
+      label: 'every result so far is flipped and the favorites win the games left',
+      pick: ({ completed, home, away }) =>
+        completed && home.score !== away.score
+          ? pickHomeWin((home.score ?? 0) < (away.score ?? 0))
+          : null,
+    },
+  };
+
+const formatBrackets = (intro: string, { afc, nfc }: NflSimulateResponse['bracket']): string =>
+  `${intro}, the AFC seeds are: ${formatProjection(afc)}\n${intro}, the NFC seeds are: ${formatProjection(nfc)}`;
 
 export const simulateNflScenario = (
   { scenario, team: teamName, overrides: picks = [] }: NflScenario,
@@ -69,6 +92,16 @@ export const simulateNflScenario = (
     subjects.add(home).add(away);
   }
 
+  if (scenario && scenario in WHOLE_SEASON) {
+    const { label, pick } = WHOLE_SEASON[scenario];
+    for (const game of games) {
+      const override = pick(game);
+      if (override) overrides[game.id] = override;
+    }
+    const { bracket } = runNflSimulation(games, season, overrides);
+    return formatBrackets(`If ${label}`, bracket);
+  }
+
   if (Object.keys(overrides).length === 0) {
     return [...problems, 'Nothing was simulated.'].join(' ');
   }
@@ -88,10 +121,5 @@ export const simulateNflScenario = (
     ];
   });
 
-  return [
-    ...problems,
-    ...outcomes,
-    `AFC seeds in that case: ${formatProjection(bracket.afc)}`,
-    `NFC seeds in that case: ${formatProjection(bracket.nfc)}`,
-  ].join('\n');
+  return [...problems, ...outcomes, formatBrackets('In that case', bracket)].join('\n');
 };

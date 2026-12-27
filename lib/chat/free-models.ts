@@ -76,7 +76,7 @@ export const getProviders = (): Provider[] => {
       name: 'cloudflare',
       model: '@cf/google/gemma-4-26b-a4b-it',
       url: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions`,
-      key: process.env.CLOUDFLARE_AI_TOKEN,
+      key: process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_AI_TOKEN,
     },
   ];
   return providers.filter((provider) => provider.key);
@@ -172,7 +172,7 @@ const askProvider = async (
   const completion: Completion = await response.json();
   const message = completion.choices?.[0]?.message;
   const text = (message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-  const toolCalls = message?.tool_calls ?? [];
+  const toolCalls = tools.length > 0 ? (message?.tool_calls ?? []) : [];
   if (!text && toolCalls.length === 0) throw new ProviderRefusal('Answered with nothing', 0);
 
   return {

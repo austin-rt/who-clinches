@@ -6,8 +6,6 @@ import {
   tryLoadConferenceData,
   formatConferenceContext,
   formatRagContext,
-  resolveTeamConference,
-  resolveConferenceFromMessage,
 } from '@/lib/cfb/chat/context-assembly';
 import { getDefaultSeasonFromCfbd } from '@/lib/cfb/helpers/get-default-season-cfbd';
 import { resolveOverrides } from '@/lib/cfb/chat/resolve-overrides';
@@ -18,7 +16,7 @@ import { CFBD_GRAPHQL_CATALOG } from '@/lib/cfb/chat/cfbd-graphql-catalog';
 import { CFBD_API_CATALOG } from '@/lib/cfb/chat/cfbd-api-catalog';
 import { executeEspnNflLookup } from '@/lib/nfl/chat/espn-lookup';
 import { ESPN_NFL_API_CATALOG } from '@/lib/nfl/chat/espn-api-catalog';
-import { loadNflContext, loadNflSeason, mentionsNfl } from '@/lib/nfl/chat/nfl-context';
+import { loadNflContext, loadNflSeason } from '@/lib/nfl/chat/nfl-context';
 import { simulateNflScenario, type NflScenario } from '@/lib/nfl/chat/simulate-nfl';
 import { buildTeamReferenceContext } from '@/lib/cfb/chat/cfbd-reference-data';
 import { retrieveRelevantChunks } from '@/lib/rag/retrieval';
@@ -34,13 +32,13 @@ import {
   type ModelTool,
   type ToolCall,
 } from '@/lib/chat/free-models';
+import { pickLeague } from '@/lib/chat/pick-league';
 import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const EXACT_MATCH_SCORE = 0.01;
 const WHAT_IF =
   /\b(what if|what (would )?happens? if|suppose|had (beaten|won|lost)|(wins?|won|loses?|lost) out|if\b.*\b(beats?|wins?|loses?))\b/i;
 
@@ -226,6 +224,9 @@ const executeSimulateTool = async (
         : { homeScore: 1, awayScore: 0 };
     }
     totalResolved = Object.keys(overridesMap).length;
+  } else if (scenario === 'favorites_win') {
+    presetLabel = 'the favorites win every game left';
+    totalResolved = confGames.filter((g) => !g.completed).length;
   } else if (scenario === 'team_wins_out' || scenario === 'team_loses_out') {
     const teamMatcher = await getTeamMatcher();
     const teamMatch = teamMatcher.bestMatch(toolInput.team ?? '');
@@ -313,7 +314,7 @@ const getStandings = async (league: unknown): Promise<string> => {
 };
 
 export const POST = async (request: NextRequest) => {
-  let charge: { chatUserId: string; source: 'free' | 'credits' } | null = null;
+  let giveBack: () => Promise<void> = () => Promise.resolve();
   try {
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'anonymous';
     const retrySeconds = process.env.VERCEL_ENV ? checkChatRateLimit(ip) : null;
@@ -348,37 +349,6 @@ export const POST = async (request: NextRequest) => {
     const isMaintainer = await isChatAdmin(request.cookies);
 
     const onNflPage = conferenceHint === 'NFL';
-    const wantsNfl = onNflPage || mentionsNfl(message);
-    const namedConf = resolveConferenceFromMessage(message);
-
-    let conf =
-      namedConf ?? (onNflPage ? null : (conferenceHint as CFBConferenceAbbreviation)) ?? null;
-    let targetTeamId: string | null = explicitTeamId ?? null;
-    let targetTeamName: string | null = null;
-    let ambiguousMatches: Array<{ school: string; conference: string | null }> | null = null;
-
-    if (!onNflPage && !namedConf) {
-      const matcher = await getTeamMatcher();
-      const match = matcher.bestMatch(message);
-
-      if (match && match.score < (wantsNfl ? EXACT_MATCH_SCORE : 0.3)) {
-        if (matcher.isAmbiguous(message, 0.05)) {
-          const topMatches = matcher.topMatches(message, 3);
-          ambiguousMatches = topMatches.map((m) => ({
-            school: m.team.school,
-            conference: m.team.conference,
-          }));
-        } else {
-          const teamConf = resolveTeamConference(match.team);
-          if (!conferenceHint || teamConf === conferenceHint) {
-            targetTeamId = String(match.team.id);
-            targetTeamName = match.team.school;
-            if (teamConf) conf = teamConf;
-          }
-        }
-      }
-    }
-
     const runtimeConfig = await getRuntimeConfig();
     if (!runtimeConfig.aiChatOn) {
       await new Promise((r) => setTimeout(r, 800 + Math.random() * 700));
@@ -420,8 +390,24 @@ export const POST = async (request: NextRequest) => {
           { status: 429, headers }
         );
       }
-      if (usageResult.source) charge = { chatUserId, source: usageResult.source };
+      const { source } = usageResult;
+      giveBack = () =>
+        refundUsage(chatUserId, source, address).catch((error) =>
+          logError(error, { action: 'chat-refund' })
+        );
     }
+
+    const { conf, wantsNfl, team, ambiguousTeams } = pickLeague(
+      message,
+      history.filter((m) => m.role === 'user').map((m) => String(m.content)),
+      conferenceHint,
+      await getTeamMatcher()
+    );
+    const whichTeam =
+      ambiguousTeams.length > 0
+        ? `The user may be referring to one of these teams: ${ambiguousTeams.map((t) => `${t.school} (${t.conference})`).join(', ')}. ` +
+          'Ask them to clarify which team they mean.'
+        : null;
 
     const confMeta = conf ? CFB_CONFERENCE_METADATA[conf] : null;
     const season = clientSeason ?? (await getDefaultSeasonFromCfbd());
@@ -461,26 +447,21 @@ export const POST = async (request: NextRequest) => {
       }
 
       if (ragChunks.length > 0) contextParts.push(formatRagContext(ragChunks));
-
-      if (ambiguousMatches) {
-        contextParts.push(
-          `The user may be referring to one of these teams: ${ambiguousMatches.map((m) => `${m.school} (${m.conference})`).join(', ')}. ` +
-            'Ask them to clarify which team they mean.'
-        );
-      }
-    } else if (ambiguousMatches) {
-      contextParts.push(
-        `The user may be referring to one of these teams: ${ambiguousMatches.map((m) => `${m.school} (${m.conference})`).join(', ')}. ` +
-          'Ask them to clarify which team they mean.'
-      );
     }
+    if (whichTeam) contextParts.push(whichTeam);
 
     const systemPrompt = buildUnifiedSystemPrompt(season, userLocation, isMaintainer);
 
     const contextBlock = contextParts.join('\n\n');
     const promptHash = createHash('sha256').update(systemPrompt).digest('hex').slice(0, 12);
 
-    const logMeta = { sessionId, conf, teamId: targetTeamId, teamName: targetTeamName, promptHash };
+    const logMeta = {
+      sessionId,
+      conf,
+      teamId: team ? String(team.id) : (explicitTeamId ?? null),
+      teamName: team?.school ?? null,
+      promptHash,
+    };
 
     const CHAT_MESSAGE_CAP = 5000;
     const pendingWrites: Promise<void>[] = [];
@@ -533,7 +514,7 @@ export const POST = async (request: NextRequest) => {
       name: 'simulate_scenario',
       description:
         "Run the conference simulation with hypothetical game outcomes. Use this when the user asks 'what if' questions. " +
-        'Use a preset scenario when one fits (home_wins, away_wins, team_wins_out, team_loses_out, flip_results). ' +
+        'Use a preset scenario when one fits (home_wins, away_wins, favorites_win, team_wins_out, team_loses_out, flip_results). ' +
         'Only use custom overrides for specific matchup questions like "what if Alabama beat Georgia."',
       parameters: {
         type: 'object',
@@ -543,13 +524,15 @@ export const POST = async (request: NextRequest) => {
             enum: [
               'home_wins',
               'away_wins',
+              'favorites_win',
               'team_wins_out',
               'team_loses_out',
               'flip_results',
               'custom',
             ],
             description:
-              'home_wins: every home team wins. away_wins: every away team wins. ' +
+              'home_wins: every home team wins. away_wins: every away (road) team wins. ' +
+              'favorites_win: no upsets, or chalk, in the games left. ' +
               'team_wins_out: a specific team wins all remaining games. ' +
               'team_loses_out: a specific team loses all remaining games. ' +
               'flip_results: reverse the outcome of every completed game. ' +
@@ -581,11 +564,29 @@ export const POST = async (request: NextRequest) => {
       name: 'simulate_nfl_scenario',
       description:
         "Run the NFL season to its end with hypothetical game outcomes and get the playoff seeds. Use this for any NFL 'what if' question. " +
-        'Use team_wins_out or team_loses_out when one team wins or loses all the games it has left. Use custom for single games.',
+        'Use custom only for single games.',
       parameters: {
         type: 'object',
         properties: {
-          scenario: { type: 'string', enum: ['team_wins_out', 'team_loses_out', 'custom'] },
+          scenario: {
+            type: 'string',
+            enum: [
+              'home_wins',
+              'away_wins',
+              'favorites_win',
+              'team_wins_out',
+              'team_loses_out',
+              'flip_results',
+              'custom',
+            ],
+            description:
+              'home_wins: every home team wins. away_wins: every away (road) team wins. ' +
+              'favorites_win: no upsets, or chalk, in the games left. ' +
+              'team_wins_out: one team wins all the games it has left. ' +
+              'team_loses_out: one team loses all the games it has left. ' +
+              'flip_results: reverse the result of every game played so far. ' +
+              'custom: use the overrides array for single games.',
+          },
           team: {
             type: 'string',
             description: 'NFL team name (required for team_wins_out and team_loses_out)',
@@ -703,7 +704,7 @@ export const POST = async (request: NextRequest) => {
     if (graphqlToolEnabled) tools.unshift(cfbdGraphqlTool);
     if (wantsNfl) tools.unshift(simulateNflTool);
     if (conf && confData) tools.unshift(simulateTool);
-    const whatIfTool = wantsNfl && !namedConf ? simulateNflTool : simulateTool;
+    const whatIfTool = conf ? simulateTool : simulateNflTool;
 
     const systemWithCatalog =
       systemPrompt +
@@ -755,6 +756,7 @@ export const POST = async (request: NextRequest) => {
     };
 
     const encoder = new TextEncoder();
+    let stopped = false;
     const readable = new ReadableStream({
       async start(controller) {
         let inputTokens = 0;
@@ -821,13 +823,15 @@ export const POST = async (request: NextRequest) => {
           }
           send(donePayload);
         } catch (err) {
-          if (usageResult?.source) {
-            refundUsage(chatUserId, usageResult.source).catch(() => {});
-          }
+          await giveBack();
+          if (stopped) return;
           await logError(err, { endpoint: '/api/chat', action: 'chat-answer' });
           send({ type: err instanceof ModelsRestingError ? 'resting' : 'error' });
         }
         controller.close();
+      },
+      cancel() {
+        stopped = true;
       },
     });
 
@@ -855,7 +859,7 @@ export const POST = async (request: NextRequest) => {
 
     return new Response(readable, { headers: responseHeaders });
   } catch (error) {
-    if (charge) await refundUsage(charge.chatUserId, charge.source).catch(() => {});
+    await giveBack();
     await logError(error, { endpoint: '/api/chat', action: 'chat' });
     return Response.json(
       { error: error instanceof Error ? error.message : 'Internal server error' },

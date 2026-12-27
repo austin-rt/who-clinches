@@ -1,5 +1,5 @@
-import type { Game } from 'cfbd';
-import { getGames, getTeams } from '@/lib/cfb/cfbd-cached';
+import type { Game, ScoreboardGame, Team, TeamFPI, TeamSP } from 'cfbd';
+import { getFpi, getGames, getScoreboard, getSp, getTeams } from '@/lib/cfb/cfbd-cached';
 import {
   formatConferenceContext,
   resolveConferenceFromMessage,
@@ -7,7 +7,18 @@ import {
 } from '@/lib/cfb/chat/context-assembly';
 import { createMockGame, createMockTeam } from '../../../mocks/cfbd-rest-client';
 
-jest.mock('@/lib/cfb/cfbd-cached', () => ({ getGames: jest.fn(), getTeams: jest.fn() }));
+jest.mock('@/lib/cfb/cfbd-cached', () => ({
+  getGames: jest.fn(),
+  getTeams: jest.fn(),
+  getRankings: jest.fn().mockResolvedValue([]),
+  getSp: jest.fn().mockResolvedValue([]),
+  getFpi: jest.fn().mockResolvedValue([]),
+  getScoreboard: jest.fn().mockResolvedValue([]),
+}));
+
+jest.mock('@/lib/cfb/venues-cached', () => ({
+  getVenueMap: jest.fn().mockResolvedValue(new Map()),
+}));
 
 jest.mock('@/lib/cfb/helpers/get-default-season-cfbd', () => ({
   getDefaultSeasonFromCfbd: jest.fn().mockResolvedValue(2025),
@@ -115,6 +126,55 @@ describe('formatConferenceContext', () => {
       'Being played now, not final:\nAlabama and Auburn have kicked off and the score is not in yet (week 5, at Auburn)'
     );
   });
+
+  it('gives the score of a game being played from the live scoreboard', async () => {
+    jest
+      .mocked(getScoreboard)
+      .mockResolvedValueOnce([
+        { id: 5, status: 'in_progress', homeTeam: { points: 14 }, awayTeam: { points: 10 } },
+      ] as ScoreboardGame[]);
+    const text = await describeSeason([
+      ...PLAYED,
+      makeGame(5, [ALABAMA, null], [AUBURN, null], { startDate: '2025-10-01T20:00:00Z' }),
+    ]);
+    expect(text).toContain(
+      'Being played now, not final:\nAuburn lead Alabama 14-10 and are still playing (week 5, at Auburn)'
+    );
+  });
+
+  it.each(['Buffalo', 'Ohio', 'Toledo'])(
+    'breaks a tie on the ratings when they put %s first',
+    async (first) => {
+      const teams = ['Buffalo', 'Ohio', 'Toledo'].map((school, i) =>
+        createMockTeam({ id: i + 1, school, abbreviation: school.slice(0, 3) })
+      );
+      const [buffalo, ohio, toledo] = teams;
+      jest.mocked(getTeams).mockResolvedValue({ MAC: teams });
+      jest
+        .mocked(getGames)
+        .mockResolvedValue([
+          makeGame(1, [buffalo, 20], [ohio, 10]),
+          makeGame(2, [ohio, 20], [toledo, 10]),
+          makeGame(3, [toledo, 20], [buffalo, 10]),
+        ]);
+      const rank = ({ school }: Team) => (school === first ? 1 : 90);
+      jest
+        .mocked(getSp)
+        .mockResolvedValueOnce(
+          teams.map((team) => ({ team: team.school, ranking: rank(team) })) as TeamSP[]
+        );
+      jest.mocked(getFpi).mockResolvedValueOnce(
+        teams.map((team) => ({
+          team: team.school,
+          resumeRanks: { strengthOfRecord: rank(team) },
+        })) as TeamFPI[]
+      );
+
+      const data = await tryLoadConferenceData('mac');
+
+      expect(formatConferenceContext(data!)).toContain(`First in the standings: ${first}.`);
+    }
+  );
 
   it('puts nobody first before the first conference game', async () => {
     const text = await describeSeason([PLAYED[3], makeGame(5, [ALABAMA, null], [AUBURN, null])]);

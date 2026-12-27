@@ -20,7 +20,7 @@ College football tiebreaker simulation app. Read the code for implementation det
 - **Same-origin check**: `/api` requests are checked in middleware, not route handlers, in production/preview. A request from outside a browser needs an `Origin` header that matches the host. Webhook and cron routes are exempt.
 - **Chat credits**: A free message needs room in two 4-hour windows: one per signed cookie (database) and one per IP address (Redis, deployed environments only). Both numbers are in `lib/chat/free-limits.ts`. Credits drain once either window is used up. The admin "Rate Limiting" switch turns off the per-cookie window only.
 - **CFBD chat tool**: AI can call any CFBD endpoint except a small denylist. Live-data endpoints skip Redis cache for the current season only.
-- **Chat models**: `lib/chat/free-models.ts` asks a free model on NVIDIA or Cloudflare Workers AI, picked at random for each call. When one refuses, the other answers, and the one that refused rests (Redis key `chat:rest:<provider>`). When both rest, the chat answers 503 `provider_limit` before it counts a message. No paid model is called, so neither account may have a payment method.
+- **Chat models**: `lib/chat/free-models.ts` asks a free model on NVIDIA or Cloudflare Workers AI, picked at random for each call. When one refuses, the other answers, and the one that refused rests (Redis key `chat:rest:<provider>`). When both rest, the chat answers 503 `provider_limit` before it counts a message. Nothing the chat calls may cost money, so no account it uses (NVIDIA, Cloudflare, Voyage) may have a payment method.
 - **Chat data**: Every question carries the site's own standings, tiebreaker results and scores for its league, from `lib/cfb/chat/context-assembly.ts` and `lib/nfl/chat/nfl-context.ts`. The model gets any other league with the `get_standings` tool. A "what if" question must call the simulator first, `simulate_scenario` for college and `simulate_nfl_scenario` for the NFL. The small free models misread anything they have to work out, so that text states each answer outright, such as a team's last game and games left.
 - **RAG cron dedup**: Monthly cron refreshes static CFBD sources. Hash comparison skips Voyage embedding when data is unchanged.
 
@@ -73,7 +73,7 @@ Cookie/query-param approaches fail because Vercel redirects server-side before c
 
 ## Constraints
 
-- **Vercel timeouts**: 60s (Pro), 10s (Hobby)
+- **Vercel timeouts**: 300s (Hobby, with fluid compute)
 - **CFBD API**: Free: 1,000/month, Tier 2: $1/month, Tier 3+: higher for in-season
 - **Rate limiting**: 60 req/min per IP sliding window on every `/api` request in production/preview, except webhooks, cron and admin.
 - **Redis**: Always-on in production. Toggleable via admin dashboard in dev/preview.

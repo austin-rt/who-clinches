@@ -25,6 +25,11 @@ export interface FuzzyMatchResult {
   score: number;
 }
 
+export interface NamedTeams {
+  name: string;
+  teams: TeamIndexEntry[];
+}
+
 const SHORT_NAME_LENGTH = 4;
 
 const toNamePattern = (name: string): RegExp => {
@@ -35,24 +40,43 @@ const toNamePattern = (name: string): RegExp => {
 export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
   const fuse = new Fuse(teams, fuseOptions);
 
-  const names = teams
-    .flatMap((team) =>
-      [team.school, team.mascot, ...team.alternateNames].flatMap((name) =>
-        name ? [{ team, name, pattern: toNamePattern(name) }] : []
-      )
-    )
+  const teamsByName = new Map<string, NamedTeams>();
+  for (const team of teams) {
+    for (const name of [team.school, team.mascot, ...team.alternateNames]) {
+      if (!name) continue;
+      const key = name.length > SHORT_NAME_LENGTH ? name.toLowerCase() : name;
+      const entry = teamsByName.get(key) ?? { name, teams: [] };
+      if (team.school === name) entry.name = name;
+      if (!entry.teams.includes(team)) entry.teams.push(team);
+      teamsByName.set(key, entry);
+    }
+  }
+
+  const names = [...teamsByName.values()]
+    .map(({ name, teams: sharers }) => {
+      const owner = sharers.find((team) => team.school === name);
+      return { name, teams: owner ? [owner] : sharers, pattern: toNamePattern(name) };
+    })
     .sort((a, b) => b.name.length - a.name.length);
 
-  const findNamedTeam = (query: string): TeamIndexEntry | undefined =>
-    names.find(({ pattern }) => pattern.test(query))?.team;
+  const findNamedTeams = (query: string): NamedTeams[] => {
+    let rest = query;
+    return names.flatMap(({ name, teams: named, pattern }) => {
+      if (!pattern.test(rest)) return [];
+      rest = rest.replace(pattern, ' ');
+      return [{ name, teams: named }];
+    });
+  };
 
   return {
+    findNamedTeams,
+
     search: (query: string, limit: number = 5): FuzzyMatchResult[] =>
       fuse.search(query, { limit }).map((r) => ({ team: r.item, score: r.score ?? 1 })),
 
     bestMatch: (query: string): FuzzyMatchResult | null => {
-      const named = findNamedTeam(query);
-      if (named) return { team: named, score: 0 };
+      const [named] = findNamedTeams(query);
+      if (named) return { team: named.teams[0], score: 0 };
 
       const direct = fuse.search(query, { limit: 1 });
       if (direct.length > 0 && (direct[0].score ?? 1) < 0.15) {

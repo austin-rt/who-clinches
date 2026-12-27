@@ -135,5 +135,6 @@ describe('POST /api/chat with the free messages used up', () => {
     expect(mockUpdate).toHaveBeenLastCalledWith(
       expect.objectContaining({ data: { freeUsedInWindow: { decrement: 1 } } })
     );
+    expect(mockEvalsha.mock.calls.map(([, , [, , rate]]) => rate)).toEqual([1, -1]);
   });
 });

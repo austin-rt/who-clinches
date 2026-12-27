@@ -33,6 +33,22 @@ describe('simulateNflScenario', () => {
   });
 
   it.each([
+    ['home_wins', 'If the home team wins every game of the season', 'New England Patriots'],
+    ['away_wins', 'If the away team wins every game of the season', 'Buffalo Bills'],
+    ['favorites_win', 'If the favorites win every game left', 'Buffalo Bills'],
+    [
+      'flip_results',
+      'If every result so far is flipped and the favorites win the games left',
+      'Miami Dolphins',
+    ],
+  ])('seeds both conferences for %s', (scenario, intro, first) => {
+    expect(simulate({ scenario }).split('\n')).toEqual([
+      expect.stringMatching(new RegExp(`^${intro}, the AFC seeds are: .*${first}`)),
+      expect.stringMatching(new RegExp(`^${intro}, the NFC seeds are: `)),
+    ]);
+  });
+
+  it.each([
     [
       'a team that is not in the NFL',
       { scenario: 'team_wins_out', team: 'Alabama' },

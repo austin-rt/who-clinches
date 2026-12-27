@@ -52,6 +52,15 @@ const openChat = () => {
         await Promise.resolve();
       });
     },
+    finish: async () => {
+      const resolve = await read();
+      await act(async () => {
+        resolve({ done: false, value: encode({ type: 'done' }) });
+        await Promise.resolve();
+      });
+      (await read())({ done: true });
+      await waitFor(() => expect(result.current.isStreaming).toBe(false));
+    },
     getTexts: () => result.current.messages.map((m) => m.content),
   };
 };
@@ -64,25 +73,25 @@ describe('useChatStream', () => {
   });
 
   it('shows the typing dots and no empty bubble until the first text', async () => {
-    const { result, receive, end, getTexts } = openChat();
+    const { result, receive, finish, getTexts } = openChat();
     const waiting = [result.current.showTyping, getTexts()];
 
     await receive({ type: 'delta', text: 'Alabama' });
 
     expect(waiting).toEqual([true, ['Who leads?']]);
     expect([result.current.showTyping, getTexts()]).toEqual([false, ['Who leads?', 'Alabama']]);
-    await end();
+    await finish();
   });
 
   it('adds later text to the same bubble, and starts a new one after a break', async () => {
-    const { receive, end, getTexts } = openChat();
+    const { receive, finish, getTexts } = openChat();
 
     await receive({ type: 'delta', text: 'Looking' });
     await receive({ type: 'delta', text: ' that up...' });
     await receive({ type: 'break' });
     await new Promise((resolve) => setTimeout(resolve, 2));
     await receive({ type: 'delta', text: 'Alabama leads.' });
-    await end();
+    await finish();
 
     expect(getTexts()).toEqual(['Who leads?', 'Looking that up...', 'Alabama leads.']);
   });
@@ -101,14 +110,24 @@ describe('useChatStream', () => {
   });
 
   it('clears the resting notice when another message is sent', async () => {
-    const { result, receive, end } = openChat();
+    const { result, receive, finish } = openChat();
     await receive({ type: 'resting' });
     await waitFor(() => expect(result.current.isStreaming).toBe(false));
 
     act(() => void result.current.sendMessage('And now?'));
 
     expect(result.current.providerLimit).toBe(false);
+    await finish();
+  });
+
+  it('asks for another try when the answer is cut off', async () => {
+    const { result, receive, end, getTexts } = openChat();
+
+    await receive({ type: 'delta', text: 'Alabama' });
     await end();
+
+    await waitFor(() => expect(result.current.isStreaming).toBe(false));
+    expect(getTexts().at(-1)).toBe('Sorry, something went wrong. Try again.');
   });
 
   it('asks for another try when the answer fails', async () => {

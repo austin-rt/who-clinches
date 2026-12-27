@@ -108,9 +108,11 @@ export const useChatStream = ({
         const decoder = new TextDecoder();
         let buffer = '';
         let needsNewBubble = true;
+        let isFinished = false;
 
         while (true) {
           const { done, value } = await reader.read();
+          if (done && !isFinished) throw new Error('The answer was cut off');
           if (done) break;
 
           buffer += decoder.decode(value, { stream: true });
@@ -141,6 +143,7 @@ export const useChatStream = ({
               needsNewBubble = true;
               setShowTyping(true);
             } else if (data.type === 'done') {
+              isFinished = true;
               if (data.maintainer) setIsMaintainer(true);
               if (data.usage) {
                 const { windowResetsIn, ...rest } = data.usage;

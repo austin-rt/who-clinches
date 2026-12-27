@@ -1,4 +1,5 @@
 import { getGames, getTeams } from '@/lib/cfb/cfbd-cached';
+import { loadConferenceGames } from '@/lib/cfb/load-conference-games';
 import { reshapeCfbdGames } from '@/lib/reshape-games';
 import { extractTeamsFromCfbd } from '@/lib/reshape-teams-from-cfbd';
 import { runConferenceSimulation } from '@/lib/cfb/runConferenceSimulation';
@@ -81,6 +82,10 @@ const loadConferenceData = async (conf: CFBConferenceAbbreviation): Promise<Conf
   const season = await getDefaultSeasonFromCfbd();
   const cfbdId = meta.cfbdId;
 
+  const page = await loadConferenceGames(meta, season);
+  const pageTeams = new Map(page.teams.map((t) => [t.id, t]));
+  const pageGames = new Map(page.events.map((g) => [g._id, g]));
+
   const [teamsByConf, cfbdGames] = await Promise.all([
     getTeams(season),
     getGames({
@@ -107,11 +112,14 @@ const loadConferenceData = async (conf: CFBConferenceAbbreviation): Promise<Conf
     division: t.division,
     record: t.record,
     conferenceStanding: t.conferenceStanding,
+    spPlusRating: pageTeams.get(t._id)?.spPlusRating,
+    sor: pageTeams.get(t._id)?.sor,
+    nationalRank: pageTeams.get(t._id)?.nationalRank,
   }));
 
   const teamMap = new Map<string, TeamLean>(teams.map((t) => [t._id, t]));
   const reshaped = reshapeCfbdGames(cfbdGames, teamMap);
-  const games: GameLean[] = reshaped.games.map((g) => ({ _id: g.id, ...g }));
+  const games: GameLean[] = reshaped.games.map((g) => pageGames.get(g.id) ?? { _id: g.id, ...g });
 
   const completedGames = games.filter((g) => g.completed && g.conferenceGame);
 

@@ -83,15 +83,19 @@ const team = (id: number, school: string, conference: string) => ({
   alternateNames: [],
 });
 
-const ask = async (message: string, conferenceHint?: string) => {
+const post = (message: string, conferenceHint?: string) => {
   lastAddress += 1;
-  const response = await POST(
+  return POST(
     new NextRequest('https://example.com/api/chat', {
       method: 'POST',
       headers: { 'x-forwarded-for': `203.0.113.${lastAddress}` },
       body: JSON.stringify({ message, conferenceHint }),
     })
   );
+};
+
+const ask = async (message: string, conferenceHint?: string) => {
+  const response = await post(message, conferenceHint);
   const body = await response.text();
   return body
     .split('\n\n')
@@ -230,7 +234,48 @@ describe('POST /api/chat', () => {
     mockAsk.mockRejectedValue(error);
 
     expect(await ask('Who leads?', 'sec')).toEqual([{ type }]);
-    expect(refundUsage).toHaveBeenCalledWith(expect.any(String), 'free');
+    expect(refundUsage).toHaveBeenCalledWith(
+      expect.any(String),
+      'free',
+      `203.0.113.${lastAddress}`
+    );
+  });
+
+  it('gives the message back and logs nothing when the visitor stops the answer', async () => {
+    let sendAnswer!: (answer: ModelAnswer) => void;
+    mockAsk.mockReturnValue(new Promise((resolve) => (sendAnswer = resolve)));
+    const response = await post('Who leads?', 'sec');
+
+    await response.body?.cancel();
+    sendAnswer(reply({ text: 'Alabama leads.' }));
+    await new Promise(setImmediate);
+
+    expect(jest.mocked(refundUsage).mock.calls).toHaveLength(1);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('logs a message that could not be given back', async () => {
+    const failure = new Error('The database is away');
+    mockAsk.mockRejectedValue(new ModelsRestingError(60));
+    jest.mocked(refundUsage).mockRejectedValueOnce(failure);
+
+    await ask('Who leads?', 'sec');
+
+    expect(logError).toHaveBeenCalledWith(failure, { action: 'chat-refund' });
+  });
+
+  it('asks which team is meant when several share the name', async () => {
+    const tigers = [team(3, 'LSU', 'SEC'), team(4, 'Clemson', 'ACC')].map((t) => ({
+      ...t,
+      mascot: 'Tigers',
+    }));
+    jest.mocked(getTeamMatcher).mockResolvedValue(createTeamMatcher(tigers));
+
+    await ask('Did the Tigers win?', 'mac');
+
+    expect(getQuestionSent()).toContain(
+      'The user may be referring to one of these teams: LSU (SEC), Clemson (ACC). Ask them to clarify which team they mean.'
+    );
   });
 
   it('logs an answer that fails partway once, with none of the question', async () => {

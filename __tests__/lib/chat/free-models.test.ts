@@ -126,13 +126,18 @@ describe('the free models', () => {
     expect(askedNames()).toEqual(['cloudflare']);
   });
 
-  it('are asked only where a key is set', async () => {
-    delete process.env.NVIDIA_API_KEY;
+  it.each([
+    ['NVIDIA_API_KEY', 0.9, 'cloudflare'],
+    ['CLOUDFLARE_AI_TOKEN', 0.1, 'nvidia'],
+    ['CLOUDFLARE_ACCOUNT_ID', 0.1, 'nvidia'],
+  ])('are not asked without %s', async (variable, random, name) => {
+    delete process.env[variable];
+    jest.spyOn(Math, 'random').mockReturnValue(random);
     mockFetch.mockResolvedValue(answer({ content: 'Alabama' }));
 
     await ask();
 
-    expect(askedNames()).toEqual(['cloudflare']);
+    expect(askedNames()).toEqual([name]);
   });
 
   it('say how long the chat rests when both refuse', async () => {
@@ -183,7 +188,16 @@ describe('the free models', () => {
     const call = { id: '1', type: 'function', function: { name: 'simulate', arguments: '{}' } };
     mockFetch.mockResolvedValue(answer({ content: null, tool_calls: [call] }));
 
-    expect((await ask()).toolCalls).toEqual([call]);
+    const { toolCalls } = await ask([{ name: 'simulate', description: '', parameters: {} }]);
+
+    expect(toolCalls).toEqual([call]);
+  });
+
+  it('try the other provider after a call to a tool that was not offered', async () => {
+    const call = { id: '1', type: 'function', function: { name: 'simulate', arguments: '{}' } };
+    refuseWith(() => answer({ content: null, tool_calls: [call] }));
+
+    expect((await ask()).text).toBe('From the other one');
   });
 
   it('are resting only when both are, until the first is back', async () => {

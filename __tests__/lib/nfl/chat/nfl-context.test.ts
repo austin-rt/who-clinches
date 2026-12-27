@@ -1,4 +1,4 @@
-import { formatNflContext, mentionsNfl } from '@/lib/nfl/chat/nfl-context';
+import { formatNflContext } from '@/lib/nfl/chat/nfl-context';
 import { NFL_SEASON, makeNflGame } from './nfl-games';
 
 describe('formatNflContext', () => {
@@ -79,18 +79,5 @@ describe('formatNflContext', () => {
       over.includes('Every regular season game has been played.'),
       over.includes('Projected final seeds'),
     ]).toEqual([true, false]);
-  });
-});
-
-describe('mentionsNfl', () => {
-  it.each([
-    ['Which NFC teams are wild cards?', true],
-    ['did the bills win', true],
-    ['Who won the Super Bowl?', true],
-    ['How did Ohio State do?', false],
-    ['Who bears the loss?', true],
-    ['Is the billing right?', false],
-  ])('reads %s as %s', (message, expected) => {
-    expect(mentionsNfl(message)).toBe(expected);
   });
 });

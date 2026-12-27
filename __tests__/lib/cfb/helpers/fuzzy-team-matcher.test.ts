@@ -95,6 +95,35 @@ describe('createTeamMatcher', () => {
     });
   });
 
+  it('finds every team written out, each name once', () => {
+    const named = matcher.findNamedTeams('Did Texas A&M or the Buckeyes beat Texas?');
+    expect(named.map(({ name, teams }) => [name, teams.map((t) => t.school)])).toEqual([
+      ['Texas A&M', ['Texas A&M']],
+      ['Buckeyes', ['Ohio State']],
+      ['Texas', ['Texas']],
+    ]);
+  });
+
+  it('finds every team that shares a nickname', () => {
+    const [auburn, lsu] = ['Auburn', 'LSU'].map((school) => ({
+      ...TEAMS[0],
+      school,
+      mascot: 'Tigers',
+      alternateNames: [],
+    }));
+    expect(createTeamMatcher([auburn, lsu]).findNamedTeams('Did the Tigers win?')).toEqual([
+      { name: 'Tigers', teams: [auburn, lsu] },
+    ]);
+  });
+
+  it('gives a name to the school that has it as its own', () => {
+    const miami = { ...TEAMS[0], id: 7, school: 'Miami', alternateNames: [] };
+    const miamiOhio = { ...TEAMS[0], id: 8, school: 'Miami (OH)', alternateNames: ['Miami'] };
+    expect(createTeamMatcher([miamiOhio, miami]).findNamedTeams('Did Miami win?')).toEqual([
+      { name: 'Miami', teams: [miami] },
+    ]);
+  });
+
   it('does not take a short abbreviation for a word in lower case', () => {
     expect(matcher.bestMatch('did they miss the bowl?')?.score).not.toBe(0);
   });
