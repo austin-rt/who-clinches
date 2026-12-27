@@ -29,6 +29,7 @@ import { checkAndDeductUsage, refundUsage, type UsageResult } from '@/lib/chat/u
 import { isProviderAvailable, markProviderCooldown } from '@/lib/chat/provider-status';
 import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
+import { getSeasonByDate } from '@/lib/utils/getSeasonByDate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -408,7 +409,7 @@ export const POST = async (request: NextRequest) => {
     }
 
     const confMeta = conf ? CFB_CONFERENCE_METADATA[conf] : null;
-    const season = clientSeason ?? (await getDefaultSeasonFromCfbd());
+    const season = clientSeason ?? (await getDefaultSeasonFromCfbd().catch(getSeasonByDate));
 
     const contextParts: string[] = [];
     let confData: Awaited<ReturnType<typeof tryLoadConferenceData>> = null;

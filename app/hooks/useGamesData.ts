@@ -45,6 +45,7 @@ export const useGamesData = ({ sport, conf }: UseGamesDataParams): UseGamesDataR
   const eventSourceRef = useRef<EventSource | null>(null);
 
   const isInSeason = useAppSelector((state) => state.app.isInSeason);
+  const isSeasonUnknown = isInSeason !== null && season === null;
 
   const [hasLiveOrImminentGames, setHasLiveOrImminentGames] = useState(false);
 
@@ -130,7 +131,7 @@ export const useGamesData = ({ sport, conf }: UseGamesDataParams): UseGamesDataR
     teams,
     season,
     isLoading,
-    isError,
+    isError: isError || isSeasonUnknown,
     isUninitialized,
   };
 };

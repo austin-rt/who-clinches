@@ -22,7 +22,6 @@ export const GET = async () => {
       {
         error: error instanceof Error ? error.message : 'Internal server error',
         inSeason: false,
-        season: new Date().getFullYear(),
       },
       { status: 500 }
     );

@@ -38,6 +38,25 @@ export const shortenRedisExpiry = async (key: string, ttlSeconds: number): Promi
   }
 };
 
+export const storeRedisValue = async (key: string, value: unknown): Promise<void> => {
+  if (!(await isRedisEnabled())) return;
+  try {
+    await redis.set(key, value);
+  } catch (error) {
+    await logError(error, { action: 'redis-set', key });
+  }
+};
+
+export const readRedisValue = async <T>(key: string): Promise<T | null> => {
+  if (!(await isRedisEnabled())) return null;
+  try {
+    return await redis.get<T>(key);
+  } catch (error) {
+    await logError(error, { action: 'redis-get', key });
+    return null;
+  }
+};
+
 interface CacheEnvelope<T> {
   data: T;
   cachedAt: number;
