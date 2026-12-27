@@ -1,12 +1,11 @@
 import { ImageResponse } from 'next/og';
 import { db } from '@/lib/db/client';
 import type { SimulateResponse, StandingEntry } from '@/app/store/api';
-import type { TeamLean, GameLean } from '@/lib/types';
+import type { GameLean } from '@/lib/types';
 
 interface SnapshotPayload {
   input: { overrides: Record<string, { homeScore: number; awayScore: number }> };
   output: SimulateResponse;
-  teams: TeamLean[];
   games: GameLean[];
 }
 

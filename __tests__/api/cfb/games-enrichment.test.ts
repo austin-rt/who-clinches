@@ -14,6 +14,7 @@ jest.mock('@/lib/cfb/cfbd-cached', () => ({
   getRankings: (...args: unknown[]) => mockGetRankings(...args),
   getSp: (...args: unknown[]) => mockGetSp(...args),
   getFpi: (...args: unknown[]) => mockGetFpi(...args),
+  getScoreboard: () => Promise.resolve([]),
 }));
 
 jest.mock('@/lib/cfb/venues-cached', () => ({

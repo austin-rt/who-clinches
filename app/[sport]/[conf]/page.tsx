@@ -158,11 +158,7 @@ const ConferencePage = () => {
           return (
             <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-6">
               <ChampionshipMatchup team1={team1} team2={team2} />
-              <ShareButton
-                simulateResponse={simulateResponse}
-                overrides={simulatedOverrides}
-                games={games}
-              />
+              <ShareButton simulateResponse={simulateResponse} overrides={simulatedOverrides} />
             </div>
           );
         })()}
