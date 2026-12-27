@@ -139,10 +139,7 @@ const pickFromMessage = (
   const named = canBeMisspelled ? matcher.findMisspelledTeams(message) : college;
   const { team, ambiguousTeams } = findTeam(namedConf ? [] : named, pageConf);
 
-  const [sharedConf, ...otherConfs] = new Set(ambiguousTeams.map(resolveTeamConference));
-  const teamConf = team
-    ? resolveTeamConference(team)
-    : (otherConfs.length === 0 && sharedConf) || null;
+  const teamConf = team && resolveTeamConference(team);
   const conf = namedConf ?? teamConf ?? (isNfl ? null : pageConf);
   return {
     conf,

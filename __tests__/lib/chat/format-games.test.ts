@@ -127,6 +127,13 @@ describe('the schedules left', () => {
     });
   });
 
+  it('count a tie as half a win', () => {
+    const season = [homeLoss, tie, open('a', 'g')];
+    expect(formatSchedulesLeft(season, [teams[1], teams[0]])?.hardest).toBe(
+      'Alabama (opponents a combined 0-0-1), Georgia (opponents a combined 0-1)'
+    );
+  });
+
   it('count an opponent once for each game left against it', () => {
     const season = [homeLoss, open('a', 'o'), open('o', 'a')];
     expect(formatSchedulesLeft(season, [teams[0]])?.hardest).toBe(

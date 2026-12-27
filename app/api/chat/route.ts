@@ -302,9 +302,11 @@ const executeSimulateTool = async (
     );
   }
 
-  return (
-    resultParts.join('\n\n') || 'That scenario changes no games, so the standings stay as they are.'
-  );
+  const whyUnchanged = confGames.every((g) => g.completed)
+    ? 'Every regular season conference game has already been played'
+    : 'That scenario changes no games';
+
+  return resultParts.join('\n\n') || `${whyUnchanged}, so the standings stay as they are.`;
 };
 
 const simulateNfl = async (scenario: NflScenario): Promise<string> => {

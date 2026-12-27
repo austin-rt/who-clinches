@@ -22,6 +22,8 @@ College football tiebreaker simulation app. Read the code for implementation det
 - **CFBD chat tool**: AI can call any CFBD endpoint except a small denylist. Live-data endpoints skip Redis cache for the current season only.
 - **Chat models**: `lib/chat/free-models.ts` asks a free model on NVIDIA or Cloudflare Workers AI, picked at random for each call. When one refuses, the other answers, and the one that refused rests (Redis key `chat:rest:<provider>`). When both rest, the chat answers 503 `provider_limit` before it counts a message. Nothing the chat calls may cost money, so no account it uses (NVIDIA, Cloudflare, Voyage) may have a payment method.
 - **Chat data**: Every question carries the site's own standings, tiebreaker results and scores for its league, from `lib/cfb/chat/context-assembly.ts` and `lib/nfl/chat/nfl-context.ts`. The model gets any other league with the `get_standings` tool. A "what if" question must call the simulator first, `simulate_scenario` for college and `simulate_nfl_scenario` for the NFL. The small free models misread anything they have to work out, so that text states each answer outright, such as a team's last game and games left.
+- **Chat league**: `lib/chat/pick-league.ts` decides from the question, then the page, which league and team a question is about, and settles names the NFL and a college share. A home page question that names no league gets a question back.
+- **Stopped answers**: `supportsCancellation` in `vercel.json` tells the chat route when a visitor stops an answer or leaves. Without it the message is not given back.
 - **RAG cron dedup**: Monthly cron refreshes static CFBD sources. Hash comparison skips Voyage embedding when data is unchanged.
 
 ## Environments

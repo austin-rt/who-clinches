@@ -104,6 +104,11 @@ describe('createTeamMatcher', () => {
     ]);
   });
 
+  it('does not find a school inside the longer name of another', () => {
+    const named = matcher.findNamedTeams('Did Texas A&M win?');
+    expect(named.map(({ name }) => name)).toEqual(['Texas A&M']);
+  });
+
   it('finds every team that shares a nickname', () => {
     const [auburn, lsu] = ['Auburn', 'LSU'].map((school) => ({
       ...TEAMS[0],

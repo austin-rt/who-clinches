@@ -121,6 +121,38 @@ describe('formatConferenceContext', () => {
     });
   });
 
+  it('names a team out of its division, whatever the other division does', async () => {
+    const [madison, state, troy, arkansas] = [
+      { id: 1, school: 'James Madison', division: 'East' },
+      { id: 2, school: 'Georgia State', division: 'East' },
+      { id: 3, school: 'Troy', division: 'West' },
+      { id: 4, school: 'Arkansas State', division: 'West' },
+    ].map((team) => createMockTeam({ ...team, abbreviation: `T${team.id}` }));
+    jest.mocked(getTeams).mockResolvedValue({ SBC: [madison, state, troy, arkansas] });
+    jest
+      .mocked(getGames)
+      .mockResolvedValue([
+        makeGame(1, [madison, 20], [state, 10]),
+        makeGame(2, [state, 10], [madison, 20]),
+        makeGame(3, [troy, 20], [arkansas, 10]),
+        makeGame(4, [arkansas, null], [troy, null]),
+      ]);
+
+    const data = await tryLoadConferenceData('sunbelt');
+
+    expect(formatConferenceContext(data!)).toContain('for certain, on record: Georgia State.');
+  });
+
+  it('counts the race as over while only the championship game is left', async () => {
+    const title = makeGame(15, [GEORGIA, null], [ALABAMA, null], { notes: 'SEC Championship' });
+    expect(await describeSeason([...PLAYED, title])).toContain('The championship game is set, so');
+  });
+
+  it('says nothing of the title race before the first conference game', async () => {
+    const unplayed = makeGame(5, [ALABAMA, null], [AUBURN, null]);
+    expect(await describeSeason([PLAYED[3], unplayed])).not.toContain('title race');
+  });
+
   it('keeps the first place of a team that loses the championship game', async () => {
     const title = makeGame(15, [GEORGIA, 28], [ALABAMA, 7], { notes: 'SEC Championship' });
     const text = await describeSeason([...PLAYED, title]);

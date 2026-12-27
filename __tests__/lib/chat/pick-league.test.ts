@@ -29,6 +29,7 @@ const matcher = createTeamMatcher([
   makeTeam(17, 'Iowa', 'Big Ten', 'Hawkeyes', ['Hawks', 'IOWA']),
   makeTeam(18, 'Buffalo', 'Mid-American', 'Bulls', ['BUF']),
   makeTeam(19, 'Miami', 'ACC', 'Hurricanes', ['MIA']),
+  makeTeam(20, 'Pittsburgh', 'ACC', 'Panthers'),
 ]);
 
 const pick = (message: string, page?: string, earlier: string[] = []) => {
@@ -60,12 +61,16 @@ describe('pickLeague', () => {
     ['a nickname the conference it names has', 'Can the Cowboys win the Big 12?', 'sec', 'big12'],
     ['a team playing in an NFL city', 'Did Alabama win in Dallas?', 'mac', 'sec'],
     ['the page for a game in an NFL city', 'Who won in Dallas?', 'mac', 'mac'],
+    ['a team playing at an NFL city', 'Did Alabama win at Dallas?', 'mac', 'sec'],
+    ['a school beside its nickname', 'Did Louisville win? Go Cardinals', 'sec', 'acc'],
+    ['a school that shares both names', 'Did the Pittsburgh Panthers win?', 'sec', 'acc'],
   ])('takes %s', (_name, message, page, conf) => {
     expect(pick(message, page)).toEqual([conf, false]);
   });
 
   it.each([
-    ['its own words', 'Who are the AFC wild cards?', 'sec'],
+    ['its own words', 'Who leads the AFC?', 'sec'],
+    ['a misspelled city on its page', 'What if Huston loses?', 'NFL'],
     ['a team nobody in college shares', 'Did the Bills clinch?', 'sec'],
     ['a shared nickname on another page', 'What if the Cowboys win out?', 'sec'],
     ['a full name on the page of its nickname', 'Did the Arizona Cardinals win?', 'acc'],
@@ -104,11 +109,8 @@ describe('pickLeague', () => {
     expect(pickTeams(message, page)).toEqual([team, ambiguous]);
   });
 
-  it.each([
-    ['the conference that teams with one nickname share', 'sec', 'sec'],
-    ['the page when they are in different conferences', 'mac', 'mac'],
-  ])('takes %s', (_name, page, conf) => {
-    expect(pick('Did the Tigers win?', page)).toEqual([conf, false]);
+  it('takes the page for a nickname that several teams share', () => {
+    expect(pick('Did the Tigers win?', 'mac')).toEqual(['mac', false]);
   });
 
   it.each([

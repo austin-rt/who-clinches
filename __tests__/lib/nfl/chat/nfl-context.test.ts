@@ -55,17 +55,25 @@ describe('formatNflContext', () => {
     });
   });
 
-  it('names the easiest and the hardest games left', () => {
+  describe('the schedules left', () => {
     const season = [
       ...NFL_SEASON.slice(0, 4),
       makeNflGame(5, ['NYJ', null], ['BUF', null], 'pre'),
       makeNflGame(5, ['NE', null], ['MIA', null], 'pre'),
     ];
-    expect(formatNflContext(season, 2026)).toContain(
-      'Easiest games left in the NFL, easiest first: New England Patriots (opponents a combined 0-2), Buffalo Bills (opponents a combined 0-1), Miami Dolphins (opponents a combined 1-1).\n' +
-        'Hardest games left in the NFL, hardest first: New York Jets (opponents a combined 3-0), Miami Dolphins (opponents a combined 1-1), Buffalo Bills (opponents a combined 0-1).\n' +
-        'Hardest path to the title, the teams holding a playoff seed now'
-    );
+
+    it('names the easiest and the hardest games left', () => {
+      expect(formatNflContext(season, 2026)).toContain(
+        'Easiest games left in the NFL, easiest first: New England Patriots (opponents a combined 0-2), Buffalo Bills (opponents a combined 0-1), Miami Dolphins (opponents a combined 1-1).\n' +
+          'Hardest games left in the NFL, hardest first: New York Jets (opponents a combined 3-0), Miami Dolphins (opponents a combined 1-1), Buffalo Bills (opponents a combined 0-1).'
+      );
+    });
+
+    it('names the hardest path among the teams that hold a seed', () => {
+      expect(formatNflContext(season, 2026)).toContain(
+        'hardest games left, hardest first: New York Jets (opponents a combined 3-0), Buffalo Bills (opponents a combined 0-1), New England Patriots (opponents a combined 0-2).'
+      );
+    });
   });
 
   it('gives a team its records, last result and games left on one line', () => {

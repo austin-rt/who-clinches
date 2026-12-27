@@ -36,12 +36,12 @@ describe('simulateNflScenario', () => {
     [
       'home_wins',
       'If the home team wins every game of the season, the games already played included',
-      'New England Patriots',
+      'Miami Dolphins',
     ],
     [
       'away_wins',
       'If the away team wins every game of the season, the games already played included',
-      'Buffalo Bills',
+      'New England Patriots',
     ],
     ['favorites_win', 'If the favorites win every game left', 'Buffalo Bills'],
     [
@@ -51,7 +51,7 @@ describe('simulateNflScenario', () => {
     ],
   ])('seeds both conferences for %s', (scenario, intro, first) => {
     expect(simulate({ scenario }).split('\n')).toEqual([
-      expect.stringMatching(new RegExp(`^${intro}, the AFC seeds are: .*${first}`)),
+      expect.stringMatching(new RegExp(`^${intro}, the AFC seeds are: 1\\. ${first}`)),
       expect.stringMatching(new RegExp(`^${intro}, the NFC seeds are: `)),
     ]);
   });
