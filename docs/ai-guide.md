@@ -12,7 +12,7 @@ College football tiebreaker simulation app. Read the code for implementation det
 
 ## Non-Obvious Behavior
 
-- **Score normalization**: Non-SEC overrides are normalized to 1-0 (W/L) before simulation and hashing. Only SEC Rule E uses exact scoring margin.
+- **Score normalization**: Non-SEC overrides are normalized to 1-0 (W/L) before simulation. A share link's hash uses the picks as typed. Only SEC Rule E uses exact scoring margin.
 - **CFBD API key rotation**: `CFBD_API_KEY` is comma-separated for rotation **locally only**. Any Vercel deployment (preview and production) uses a single Tier 3 key and never rotates. Preview shares the production key because preview traffic is negligible and Tier 3 is required for GraphQL.
 - **Admin dashboard**: `/admin` and `/api/admin/*` return 404 in production. On preview and locally they return 404 without an admin session. Sign in on the site as `RESEND_ADMIN_EMAIL` to get one. It lasts 30 days in `AdminSession` and ends at sign-out. Each admin route calls `isAdminAllowed` itself.
 - **Sign-in link**: Goes only by email, never in a response. A local run also prints it in the terminal.
