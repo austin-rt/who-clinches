@@ -1,5 +1,11 @@
-import { getGames, getTeams, getRankings, getSp, getFpi } from '@/lib/cfb/cfbd-cached';
-import { getScoreboardFromCfbd } from '@/lib/cfb/cfbd-rest-client';
+import {
+  getGames,
+  getTeams,
+  getRankings,
+  getSp,
+  getFpi,
+  getScoreboard,
+} from '@/lib/cfb/cfbd-cached';
 import { overlayScoreboardOntoGames } from '@/lib/cfb/helpers/merge-scoreboard';
 import { attachSpPlusToTeams } from '@/lib/cfb/helpers/attach-sp-plus';
 import { attachSorToTeams } from '@/lib/cfb/helpers/attach-sor';
@@ -118,7 +124,7 @@ export const loadConferenceGames = async (
     getRankings({ year: season }).catch(() => null),
     ratingReqs?.needsRatings ? getSp({ year: season }).catch(() => []) : null,
     ratingReqs?.needsRatings ? getFpi({ year: season }).catch(() => []) : null,
-    getScoreboardFromCfbd(conferenceMeta.cfbdId).catch(() => null),
+    getScoreboard(conferenceMeta.cfbdId).catch(() => null),
   ] as const);
 
   let conferenceGamesOnly = cfbdGames.filter(
