@@ -7,10 +7,12 @@ interface VenueInfoProps {
 }
 
 const VenueInfo = ({ venue }: VenueInfoProps) => {
+  const place = venue.city && venue.state && `${venue.city}, ${venue.state}`;
+
   return (
     <div data-testid="venue">
       {venue.fullName}
-      {venue.city && venue.state && ` • ${venue.city}, ${venue.state}`}
+      {place && !venue.fullName.includes(place) && ` • ${place}`}
     </div>
   );
 };
