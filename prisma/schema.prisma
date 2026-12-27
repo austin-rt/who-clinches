@@ -88,6 +88,12 @@ model MagicLink {
   @@index([token])
 }
 
+model AdminSession {
+  tokenHash String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
 model Feedback {
   id        String   @id @default(cuid())
   sessionId String?

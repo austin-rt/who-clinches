@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/app/components/Button';
 import { shortDateTime } from '@/lib/format-time';
+import { useAdminFetch } from '../hooks/useAdminFetch';
 
 interface FeedbackRow {
   id: string;
@@ -17,29 +18,31 @@ interface FeedbackRow {
 }
 
 export default function FeedbackPanel() {
+  const adminFetch = useAdminFetch();
   const [feedbackItems, setFeedbackItems] = useState<FeedbackRow[]>([]);
 
   const fetchFeedback = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/feedback');
+      const res = await adminFetch('/api/admin/feedback');
+      if (!res) return;
       const data = await res.json();
       if (data.feedback) setFeedbackItems(data.feedback);
     } catch {
       /* feedback not available */
     }
-  }, []);
+  }, [adminFetch]);
 
   useEffect(() => {
-    fetch('/api/admin/feedback')
-      .then((res) => res.json())
+    adminFetch('/api/admin/feedback')
+      .then((res) => res?.json())
       .then((data) => {
-        if (data.feedback) setFeedbackItems(data.feedback);
+        if (data?.feedback) setFeedbackItems(data.feedback);
       })
       .catch(() => {});
-  }, []);
+  }, [adminFetch]);
 
   const toggleResolved = async (fb: FeedbackRow) => {
-    await fetch('/api/admin/feedback', {
+    await adminFetch('/api/admin/feedback', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: fb.id, resolved: !fb.resolved }),
@@ -48,7 +51,7 @@ export default function FeedbackPanel() {
   };
 
   const deleteFeedback = async (fb: FeedbackRow) => {
-    await fetch('/api/admin/feedback', {
+    await adminFetch('/api/admin/feedback', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: fb.id }),

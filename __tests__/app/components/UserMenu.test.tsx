@@ -1,11 +1,14 @@
 /**
  * @jest-environment jsdom
  */
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import chatReducer from '@/app/store/chatSlice';
 import UserMenu from '@/app/components/Layout/UserMenu';
+
+const mockRefresh = jest.fn();
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mockRefresh }) }));
 
 const createStore = (email: string | null = null) =>
   configureStore({
@@ -54,6 +57,15 @@ describe('UserMenu', () => {
     fireEvent.click(screen.getByLabelText('User menu'));
     expect(screen.getByText('user@test.com')).toBeInTheDocument();
     expect(screen.getByText('Sign out')).toBeInTheDocument();
+  });
+
+  it('loads the open page again once signed out', async () => {
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true });
+    renderWithStore('user@test.com');
+    fireEvent.click(screen.getByLabelText('User menu'));
+    fireEvent.click(screen.getByText('Sign out'));
+
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
   });
 
   it('hides popover when not clicked', () => {

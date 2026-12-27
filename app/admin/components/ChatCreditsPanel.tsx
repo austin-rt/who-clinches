@@ -7,6 +7,7 @@ import { Input } from '@/app/components/Input';
 import { Divider } from '@/app/components/Common';
 import { HiCheck, HiDocumentDuplicate } from 'react-icons/hi2';
 import { timeAgo, timeLeft, shortDateTime } from '@/lib/format-time';
+import { useAdminFetch } from '../hooks/useAdminFetch';
 import {
   useReactTable,
   getCoreRowModel,
@@ -77,6 +78,7 @@ export default function ChatCreditsPanel({
   onRefresh: () => void;
   showMessage: (msg: string) => void;
 }) {
+  const adminFetch = useAdminFetch();
   const [grantIdentifier, setGrantIdentifier] = useState('');
   const [grantAmount, setGrantAmount] = useState('');
   const [revokeIdentifier, setRevokeIdentifier] = useState('');
@@ -98,7 +100,7 @@ export default function ChatCreditsPanel({
     if (!identifier.trim()) return;
     setCreditActionLoading(true);
     try {
-      const res = await fetch('/api/admin/credit-stats', {
+      const res = await adminFetch('/api/admin/credit-stats', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -107,6 +109,7 @@ export default function ChatCreditsPanel({
           amount: amount ? Number(amount) : undefined,
         }),
       });
+      if (!res) return;
       const data = await res.json();
       if (!res.ok) {
         showMessage(data.error ?? 'Failed');

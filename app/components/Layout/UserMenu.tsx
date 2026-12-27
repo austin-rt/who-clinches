@@ -1,11 +1,13 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { HiUser } from 'react-icons/hi2';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import { setEmail as setReduxEmail } from '@/app/store/chatSlice';
 
 const UserMenu = ({ isNonProd }: { isNonProd: boolean }) => {
+  const router = useRouter();
   const dispatch = useAppDispatch();
   const email = useAppSelector((s) => s.chat.email);
   const [open, setOpen] = useState(false);
@@ -49,6 +51,7 @@ const UserMenu = ({ isNonProd }: { isNonProd: boolean }) => {
     setOpen(false);
     setAuthSent(false);
     setAuthEmail('');
+    router.refresh();
   };
 
   if (email) {

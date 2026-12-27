@@ -3,22 +3,25 @@
 import { useState, useCallback, useEffect } from 'react';
 import { Button } from '@/app/components/Button';
 import { timeAgo } from '@/lib/format-time';
+import { useAdminFetch } from '../hooks/useAdminFetch';
 
 type RagSources = Record<string, { chunks: number; lastUpdated: string | null }>;
 
 export default function RagSourcesPanel({ showMessage }: { showMessage: (msg: string) => void }) {
+  const adminFetch = useAdminFetch();
   const [ragSources, setRagSources] = useState<RagSources | null>(null);
   const [ragUpdating, setRagUpdating] = useState<Record<string, boolean>>({});
 
   const fetchRagSources = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/rag-update');
+      const res = await adminFetch('/api/admin/rag-update');
+      if (!res) return;
       const data = await res.json();
       if (data.sources) setRagSources(data.sources);
     } catch {
       /* rag sources not available */
     }
-  }, []);
+  }, [adminFetch]);
 
   useEffect(() => {
     void fetchRagSources();
@@ -27,11 +30,12 @@ export default function RagSourcesPanel({ showMessage }: { showMessage: (msg: st
   const updateRagSource = async (source: string) => {
     setRagUpdating((prev) => ({ ...prev, [source]: true }));
     try {
-      const res = await fetch('/api/admin/rag-update', {
+      const res = await adminFetch('/api/admin/rag-update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source }),
       });
+      if (!res) return;
       const data = await res.json();
       if (!res.ok) {
         showMessage(data.error ?? 'Update failed');

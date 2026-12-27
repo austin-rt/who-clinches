@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/chat/route';
-import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/usage';
+import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/free-limits';
 
 const mockUpsert = jest.fn();
 const mockUpdate = jest.fn();

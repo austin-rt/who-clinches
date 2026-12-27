@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
 import { cn } from '@/lib/utils';
 import { Button } from '@/app/components/Button';
 import { Divider, LoadingSpinner } from '@/app/components/Common';
@@ -10,6 +11,7 @@ import KnowledgeStatusPanel from './components/KnowledgeStatusPanel';
 import ChatCreditsPanel, { type CreditStats } from './components/ChatCreditsPanel';
 import RagSourcesPanel from './components/RagSourcesPanel';
 import FeedbackPanel from './components/FeedbackPanel';
+import { useAdminFetch } from './hooks/useAdminFetch';
 
 interface RuntimeConfig {
   fixtureYearOn: boolean;
@@ -52,6 +54,7 @@ interface CfbdStatus {
 }
 
 export default function AdminPage() {
+  const adminFetch = useAdminFetch();
   const [config, setConfig] = useState<RuntimeConfig | null>(null);
   const [cfbdStatus, setCfbdStatus] = useState<CfbdStatus | null>(null);
   const [knowledgeStatus, setKnowledgeStatus] = useState<KnowledgeStatus | null>(null);
@@ -68,48 +71,53 @@ export default function AdminPage() {
   }, []);
 
   const fetchConfig = useCallback(async () => {
-    const res = await fetch('/api/admin/config');
+    const res = await adminFetch('/api/admin/config');
+    if (!res) return;
     const data = await res.json();
     setConfig(data);
     if (data.cascadeEffects?.length) {
       setCascadeMessages(data.cascadeEffects);
       setTimeout(() => setCascadeMessages([]), 5000);
     }
-  }, []);
+  }, [adminFetch]);
 
   const fetchCfbdStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/cfbd-status');
+      const res = await adminFetch('/api/admin/cfbd-status');
+      if (!res) return;
       const data = await res.json();
       setCfbdStatus(data);
     } catch {
       /* CFBD status not available */
     }
-  }, []);
+  }, [adminFetch]);
 
   const fetchKnowledgeStatus = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/knowledge-status');
+      const res = await adminFetch('/api/admin/knowledge-status');
+      if (!res) return;
       const data = await res.json();
       setKnowledgeStatus(data);
     } catch {
       /* Knowledge status not available */
     }
-  }, []);
+  }, [adminFetch]);
 
   const fetchCreditStats = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/credit-stats');
+      const res = await adminFetch('/api/admin/credit-stats');
+      if (!res) return;
       const data = await res.json();
       setCreditStats(data);
     } catch {
       /* Credit stats not available */
     }
-  }, []);
+  }, [adminFetch]);
 
   const fetchRedisKeys = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/redis-keys');
+      const res = await adminFetch('/api/admin/redis-keys');
+      if (!res) return;
       const data = await res.json();
       if (data.keys) {
         setRedisKeys(data.keys);
@@ -118,20 +126,21 @@ export default function AdminPage() {
     } catch {
       /* Redis not available */
     }
-  }, []);
+  }, [adminFetch]);
 
   const deleteRedisKeys = useCallback(
     async (keys: string[]) => {
-      const res = await fetch('/api/admin/redis-keys', {
+      const res = await adminFetch('/api/admin/redis-keys', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ keys }),
       });
+      if (!res) return;
       const data = await res.json();
       showMessage(`Deleted ${data.deletedCount} keys`);
       void fetchRedisKeys();
     },
-    [showMessage, fetchRedisKeys]
+    [adminFetch, showMessage, fetchRedisKeys]
   );
 
   useEffect(() => {
@@ -149,11 +158,12 @@ export default function AdminPage() {
   }, [fetchConfig, fetchCfbdStatus, fetchKnowledgeStatus, fetchCreditStats, fetchRedisKeys]);
 
   const updateConfig = async (patch: Partial<RuntimeConfig>) => {
-    const res = await fetch('/api/admin/config', {
+    const res = await adminFetch('/api/admin/config', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch),
     });
+    if (!res) return;
     const data = await res.json();
     setConfig(data);
     if (data.cascadeEffects?.length) {
@@ -163,18 +173,20 @@ export default function AdminPage() {
   };
 
   const flushRedis = async () => {
-    const res = await fetch('/api/admin/flush-redis', { method: 'POST' });
+    const res = await adminFetch('/api/admin/flush-redis', { method: 'POST' });
+    if (!res) return;
     const data = await res.json();
     showMessage(data.message ?? data.error);
     void fetchRedisKeys();
   };
 
   const clearDb = async (target?: string) => {
-    const res = await fetch('/api/admin/clear-db', {
+    const res = await adminFetch('/api/admin/clear-db', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ target }),
     });
+    if (!res) return;
     const data = await res.json();
     showMessage(data.message ?? data.error);
   };
@@ -363,7 +375,7 @@ export default function AdminPage() {
           <Divider />
           <Toggle
             label="Rate Limiting"
-            description="Per-user 8 msg / 4 hr free window. The per-address window stays on"
+            description={`Per-user ${FREE_WINDOW_LIMIT} msg / 4 hr free window. The per-address window stays on`}
             checked={config.chatRateLimitOn}
             disabled={!config.aiChatOn}
             disabledReason="Requires AI Chat to be enabled"

@@ -1,8 +1,5 @@
-import {
-  checkAndDeductUsage,
-  FREE_WINDOW_LIMIT,
-  FREE_WINDOW_LIMIT_PER_ADDRESS,
-} from '@/lib/chat/usage';
+import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/free-limits';
+import { checkAndDeductUsage } from '@/lib/chat/usage';
 import { logError } from '@/lib/errorLogger';
 
 interface StoredUser {
@@ -138,9 +135,13 @@ describe('checkAndDeductUsage', () => {
   });
 
   it('reports what the address has left when that is less than the visitor has', async () => {
-    const results = await sendFromNewPeople(FREE_WINDOW_LIMIT_PER_ADDRESS - 3, '203.0.113.4');
+    const results = await sendFromNewPeople(FREE_WINDOW_LIMIT_PER_ADDRESS, '203.0.113.4');
 
-    expect(results.at(-1)).toMatchObject({ freeRemaining: 3, windowResetsIn: 3 * HOUR_MS });
+    expect(results.at(-1)).toMatchObject({
+      allowed: true,
+      freeRemaining: 0,
+      windowResetsIn: 3 * HOUR_MS,
+    });
   });
 
   it('uses a purchased credit when the address has no free messages left', async () => {
@@ -177,18 +178,25 @@ describe('checkAndDeductUsage', () => {
       results.push(await checkAndDeductUsage('visitor', '203.0.113.7', false));
     }
 
-    expect(results[FREE_WINDOW_LIMIT]).toMatchObject({
-      allowed: true,
-      freeRemaining: FREE_WINDOW_LIMIT,
-    });
-    expect(results[FREE_WINDOW_LIMIT_PER_ADDRESS].allowed).toBe(false);
+    expect(results.map((result) => result.allowed)).toEqual([
+      ...Array<boolean>(FREE_WINDOW_LIMIT_PER_ADDRESS).fill(true),
+      false,
+    ]);
+  });
+
+  it('allows a visitor out of messages while the limit per visitor is off', async () => {
+    mockUsers.set('visitor', newUser('visitor', newOpenWindow(FREE_WINDOW_LIMIT)));
+
+    const result = await checkAndDeductUsage('visitor', '203.0.113.13', false);
+
+    expect(result).toMatchObject({ allowed: true, source: null });
   });
 
   it('leaves messages sent while the limit per visitor is off out of the visitor count', async () => {
     for (let i = 0; i < FREE_WINDOW_LIMIT; i++)
       await checkAndDeductUsage('visitor', '203.0.113.10', false);
 
-    const result = await checkAndDeductUsage('visitor', '203.0.113.10', true);
+    const result = await checkAndDeductUsage('visitor', null, true);
 
     expect(result).toMatchObject({ allowed: true, freeRemaining: FREE_WINDOW_LIMIT - 1 });
   });

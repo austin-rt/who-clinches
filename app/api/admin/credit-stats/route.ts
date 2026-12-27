@@ -6,8 +6,8 @@ import { redis } from '@/lib/redis';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export const GET = async () => {
-  if (!isAdminAllowed()) {
+export const GET = async (request: NextRequest) => {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
@@ -49,7 +49,7 @@ export const GET = async () => {
 };
 
 export const POST = async (request: NextRequest) => {
-  if (!isAdminAllowed()) {
+  if (!(await isAdminAllowed(request.cookies))) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
@@ -73,7 +73,7 @@ export const POST = async (request: NextRequest) => {
       : await db.chatUser.findUnique({ where: { anonymousId: trimmed } });
 
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: 'User not found' }, { status: 400 });
     }
 
     const donations = await db.donation.findMany({
@@ -110,7 +110,7 @@ export const POST = async (request: NextRequest) => {
       : await db.chatUser.findUnique({ where: { anonymousId: trimmed } });
 
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: 'User not found' }, { status: 400 });
     }
 
     const updated = await db.chatUser.update({
