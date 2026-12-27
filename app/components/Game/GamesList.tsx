@@ -46,7 +46,9 @@ const GamesList = ({ onReset }: GamesListProps) => {
   if (isError) {
     return (
       <div className="py-8 text-center">
-        <p className="text-base-content/70">Error loading games</p>
+        <p data-testid="games-error" className="text-base-content/70">
+          Error loading games
+        </p>
       </div>
     );
   }

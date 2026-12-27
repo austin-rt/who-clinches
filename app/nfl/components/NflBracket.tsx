@@ -27,6 +27,7 @@ const TeamRow = ({ entry, side }: { entry: NflStandingEntry; side: 'left' | 'rig
     >
       <span className="w-5 text-center text-xs font-bold opacity-70">{entry.seed}</span>
       <Image
+        data-testid="bracket-logo"
         src={entry.logo || nflTeamLogo(entry.abbrev)}
         alt={entry.displayName}
         width={24}
@@ -73,6 +74,7 @@ const ByeCard = ({ entry, side }: { entry: NflStandingEntry; side: 'left' | 'rig
       >
         <span className="w-5 text-center text-xs font-bold opacity-70">1</span>
         <Image
+          data-testid="bracket-logo"
           src={entry.logo || nflTeamLogo(entry.abbrev)}
           alt={entry.displayName}
           width={24}

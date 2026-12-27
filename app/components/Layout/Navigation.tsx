@@ -58,6 +58,7 @@ const NflDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
   return (
     <div className={cn('dropdown dropdown-end', hoverable && 'dropdown-hover')}>
       <label
+        data-testid="nav-NFL"
         tabIndex={0}
         className={cn(
           'btn btn-ghost btn-sm font-semibold uppercase',
@@ -68,12 +69,14 @@ const NflDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
         NFL
       </label>
       <ul
+        data-testid="nav-menu-NFL"
         tabIndex={0}
         className="dropdown-content menu z-[1] w-80 rounded-lg border-2 border-stroke bg-base-100 p-2 shadow-lg"
       >
         <li>
           <a
-            onClick={(e) => go(e, '/nfl')}
+            data-testid={`nav-link-/nfl`}
+            onClick={(e) => go(e, `/nfl`)}
             className={cn(
               'dropdown-close flex items-center gap-2 font-semibold',
               pathname === '/nfl' && 'bg-base-200 text-primary dark:text-accent'
@@ -96,6 +99,7 @@ const NflDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
             <div key={conf}>
               <li>
                 <a
+                  data-testid={`nav-link-/nfl/${conf.toLowerCase()}`}
                   onClick={(e) => go(e, `/nfl/${conf.toLowerCase()}`)}
                   className={cn(
                     'dropdown-close flex items-center gap-2 font-semibold',
@@ -124,6 +128,7 @@ const NflDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
                     {i > 0 && <div className="divider my-0" />}
                     <li>
                       <a
+                        data-testid={`nav-link-${divPath}`}
                         onClick={(e) => go(e, divPath)}
                         className={cn(
                           'dropdown-close text-xs font-bold uppercase tracking-wide',
@@ -138,6 +143,7 @@ const NflDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
                       return (
                         <li key={t.espnId}>
                           <a
+                            data-testid={`nav-link-${teamPath}`}
                             onClick={(e) => go(e, teamPath)}
                             className={cn(
                               'dropdown-close flex items-center gap-2 py-1 text-sm',
@@ -192,6 +198,7 @@ const CfbDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
   return (
     <div className={cn('dropdown dropdown-end', hoverable && 'dropdown-hover')}>
       <label
+        data-testid="nav-CFB"
         tabIndex={0}
         className={cn(
           'btn btn-ghost btn-sm font-semibold uppercase',
@@ -202,6 +209,7 @@ const CfbDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
         CFB
       </label>
       <ul
+        data-testid="nav-menu-CFB"
         tabIndex={0}
         className="dropdown-content menu z-[1] w-52 rounded-lg border-2 border-stroke bg-base-100 p-2 shadow-lg"
       >
@@ -211,6 +219,7 @@ const CfbDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
           return (
             <li key={key}>
               <a
+                data-testid={`nav-link-/cfb/${key}`}
                 onClick={(e) => go(e, `/cfb/${key}`)}
                 className={cn(
                   'dropdown-close flex items-center gap-2 font-semibold',

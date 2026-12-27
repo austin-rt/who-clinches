@@ -42,7 +42,7 @@ const ExpandedWeekGroup = ({ weekGames, onReset }: ExpandedWeekGroupProps) => {
   }
 
   return (
-    <div className="collapse collapse-arrow bg-base-100">
+    <div data-testid={`week-${weekNumber}`} className="collapse collapse-arrow bg-base-100">
       <input type="checkbox" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} />
       <div className="collapse-title flex items-center justify-between gap-3">
         <h3 className="text-base font-semibold">

@@ -31,7 +31,13 @@ const WeekResetButton = ({ weekGames, onReset, className }: WeekResetButtonProps
 
   return (
     <div className={cn('flex items-center justify-end', className)}>
-      <Button.Stroked size="md" color="primary" onClick={handleClick} className="text-xs">
+      <Button.Stroked
+        data-testid="week-reset-button"
+        size="md"
+        color="primary"
+        onClick={handleClick}
+        className="text-xs"
+      >
         Reset Week
       </Button.Stroked>
     </div>

@@ -201,6 +201,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
         {activeChips.map((chip) => (
           <Link
             key={chip.label}
+            data-testid={`filter-chip-${chip.label}`}
             href={chip.removeHref}
             className="border-primary/20 bg-primary/10 hover:border-primary/40 hover:bg-primary/20 group flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium text-primary transition-colors"
           >
@@ -218,6 +219,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
 
         <input
           ref={inputRef}
+          data-testid="filter-input"
           type="text"
           value={query}
           onChange={(e) => {
@@ -240,6 +242,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
 
         {activeChips.length > 0 && (
           <Link
+            data-testid="filter-clear"
             href="/nfl"
             className="text-base-content/40 hover:bg-base-content/5 hover:text-base-content/70 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors"
           >
@@ -273,6 +276,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
                     return (
                       <button
                         key={suggestion.href}
+                        data-testid={`filter-option-${suggestion.href}`}
                         id={`filter-option-${idx}`}
                         role="option"
                         aria-selected={isHighlighted}

@@ -110,7 +110,10 @@ const GameContent = ({
 
   if (isError) {
     return (
-      <div className="text-base-content/50 rounded-xl border border-stroke bg-base-200 p-6 text-center text-sm">
+      <div
+        data-testid="games-error"
+        className="text-base-content/50 rounded-xl border border-stroke bg-base-200 p-6 text-center text-sm"
+      >
         Error loading games. Check that Redis is available.
       </div>
     );

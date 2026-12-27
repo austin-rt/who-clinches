@@ -8,7 +8,7 @@ interface VenueInfoProps {
 
 const VenueInfo = ({ venue }: VenueInfoProps) => {
   return (
-    <div className="flex w-full items-center gap-1">
+    <div data-testid="venue" className="flex w-full items-center gap-1">
       <div>{venue.fullName}</div>
       {venue.city && venue.state && (
         <>

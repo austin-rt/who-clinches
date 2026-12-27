@@ -15,6 +15,7 @@ const Team = ({ team }: TeamProps) => {
       )}
       {team.logo && (
         <Image
+          data-testid="game-team-logo"
           src={team.logo}
           alt={team.abbrev}
           width={64}

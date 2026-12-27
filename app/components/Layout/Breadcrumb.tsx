@@ -28,7 +28,7 @@ const Breadcrumb = () => {
   return (
     <div className="border-b border-stroke-alt bg-base-100">
       <div className="container mx-auto px-4 py-2">
-        <nav className="flex items-center gap-1.5 text-sm">
+        <nav data-testid="breadcrumb" className="flex items-center gap-1.5 text-sm">
           {segments.map((seg, i) => {
             const isLast = i === segments.length - 1;
             return (

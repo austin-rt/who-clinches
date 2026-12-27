@@ -46,7 +46,10 @@ const CompactWeekSection = ({ week, onReset }: { week: WeekData; onReset?: () =>
   const [isOpen, setIsOpen] = useState(true);
 
   return (
-    <div className="collapse collapse-arrow rounded-lg border border-stroke">
+    <div
+      data-testid={`week-${week.weekNumber}`}
+      className="collapse collapse-arrow rounded-lg border border-stroke"
+    >
       <input type="checkbox" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} />
       <div className="collapse-title min-h-0 py-2 text-base font-semibold">
         Week {week.weekNumber} - <span className="font-normal">{week.dateRange}</span>
