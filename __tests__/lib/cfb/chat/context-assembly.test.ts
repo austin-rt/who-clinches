@@ -172,7 +172,7 @@ describe('formatConferenceContext', () => {
       const text = await describeSeason([...PLAYED, title]);
       expect([
         text.includes(
-          'The championship game has been played, so the title race is over: Auburn beat Alabama 28-7 and won the title. Every team except Auburn is eliminated from the conference title race and has no path to the title: Alabama, Georgia. No conference game is left and the title race is over, so no team, Auburn included, has an easy or a hard path or schedule remaining.'
+          'The championship game has been played, so the title race is over: Auburn beat Alabama 28-7 and won the title. The standings keep their order, with Alabama first. Every team except Auburn is eliminated from the conference title race and has no path to the title: Alabama, Georgia. No conference game is left and the title race is over, so no team, Auburn included, has an easy or a hard path or schedule remaining.'
         ),
         text.includes('The tiebreakers sen'),
       ]).toEqual([true, false]);
@@ -185,12 +185,24 @@ describe('formatConferenceContext', () => {
       );
     });
 
+    it.each([
+      ['a team other than the first wins it', [GEORGIA, 28], [ALABAMA, 7], true],
+      ['the first team wins it', [GEORGIA, 7], [ALABAMA, 28], false],
+    ] as const)('keeps the standings order when %s', async (_name, away, home, expected) => {
+      const played = makeGame(15, [...away], [...home], { notes: 'SEC Championship' });
+      expect(
+        (await describeSeason([...PLAYED, played])).includes(
+          'The standings keep their order, with Alabama first.'
+        )
+      ).toBe(expected);
+    });
+
     it('says the title race is over while another conference game is left', async () => {
       const later = makeGame(16, [GEORGIA, null], [AUBURN, null], {
         startDate: '2999-12-12T20:00:00Z',
       });
       expect(await describeSeason([...PLAYED, title, later])).toMatch(
-        /the title race is over: Auburn beat Alabama 28-7 and won the title\. Every team except Auburn is eliminated from the conference title race and has no path to the title: Alabama, Georgia\.\n/
+        /the title race is over: Auburn beat Alabama 28-7 and won the title\. The standings keep their order, with Alabama first\. Every team except Auburn is eliminated from the conference title race and has no path to the title: Alabama, Georgia\.\n/
       );
     });
   });
