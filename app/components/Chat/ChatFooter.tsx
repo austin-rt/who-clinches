@@ -33,7 +33,7 @@ const ProviderLimitNotice = ({ visible }: { visible: boolean }) => {
 
   return (
     <div
-      className="border-t border-base-300 px-4 py-3 text-center text-xs text-warning"
+      className="border-t border-base-300 px-4 py-3 text-center text-sm text-base-content"
       data-testid="provider-limit-notice"
     >
       The chat is resting. It runs on free AI models, and they have hit their limit for now. This
