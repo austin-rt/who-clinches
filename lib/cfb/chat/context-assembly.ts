@@ -230,12 +230,17 @@ const formatTitleRace = (data: ConferenceData): string => {
   const isPlayedOut = confGames.every((g) => g.completed);
   if (title || isPlayedOut) {
     const finalists = title ? [title.home.teamId, title.away.teamId] : championship;
-    const others = standings.map((s) => s.teamId).filter((id) => !finalists.includes(id));
-    const race = title?.completed
-      ? `has been played, so the title race is over and no team has a path to the title left: ${formatResult(title, (side) => getName(names, side))} and won the title. ${list(finalists)} made that game, and`
-      : 'is set, so';
+    const winner = title?.completed
+      ? [title.home, title.away].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0].teamId
+      : null;
+    const stillIn = winner ? [winner] : finalists;
+    const others = standings.map((s) => s.teamId).filter((id) => !stillIn.includes(id));
+    const race =
+      title && winner
+        ? `has been played, so the title race is over: ${formatResult(title, (side) => getName(names, side))} and won the title, and no other team has a path to the title. ${list(finalists)} made that game, and`
+        : 'is set, so';
     const schedule = isPlayedOut
-      ? ' No conference game is left, so nobody has an easy or a hard schedule remaining.'
+      ? ` No conference game is left${winner ? ' and the title race is over' : ''}, so nobody has an easy or a hard schedule remaining.`
       : '';
     return `The championship game ${race} these are eliminated from the conference title race: ${list(others)}.${schedule}`;
   }
