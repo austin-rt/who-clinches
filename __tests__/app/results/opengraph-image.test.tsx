@@ -18,7 +18,7 @@ const team = (teamId: string, rank: number) => ({
   rank,
   abbrev: teamId,
   displayName: teamId,
-  logo: 'https://example.com/logo.png',
+  logo: 'https://a.espncdn.com/i/teamlogos/ncaa/500/245.png',
   confRecord: { wins: 7, losses: 1 },
 });
 
@@ -49,6 +49,12 @@ describe('the preview image of a shared result', () => {
 
   it('names the conference and season', async () => {
     expect((await previewOf(SHARED)).textContent).toContain('SEC 2025');
+  });
+
+  it('draws the dark set of logos on its dark background', async () => {
+    const logos = [...(await previewOf(SHARED)).querySelectorAll('img')].map(({ src }) => src);
+
+    expect(logos).toEqual(Array(4).fill('https://a.espncdn.com/i/teamlogos/ncaa/500-dark/245.png'));
   });
 
   it('says when the result does not exist', async () => {
