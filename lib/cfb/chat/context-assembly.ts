@@ -239,7 +239,7 @@ const formatTitleRace = (data: ConferenceData): string => {
       ? ` No conference game is left${winner ? ' and the title race is over' : ''}, so nobody has an easy or a hard schedule remaining.`
       : '';
     if (title && winner) {
-      return `The championship game has been played, so the title race is over: ${formatResult(title, (side) => getName(names, side))} and won the title. Every other team is eliminated from the conference title race and has no path to the title: ${list(others)}.${schedule}`;
+      return `The championship game has been played, so the title race is over: ${formatResult(title, (side) => getName(names, side))} and won the title. Every team except ${list([winner])} is eliminated from the conference title race and has no path to the title: ${list(others)}.${schedule}`;
     }
     return `The championship game is set, so these are eliminated from the conference title race: ${list(others)}.${schedule}`;
   }
