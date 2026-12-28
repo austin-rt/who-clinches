@@ -6,9 +6,17 @@ import type { GameLean } from '@/lib/types';
 import { ChampionshipMatchup, SimulatedStandings } from '@/app/components/Simulation';
 import { LinkButton } from '@/app/components/LinkButton';
 import { tieFlowGraphsForSnapshot } from '@/lib/cfb/tiebreaker-rules/core/calculateStandings';
+import { readSnapshotGameResult, type SnapshotScore } from '@/lib/utils/snapshotGameResult';
+
+interface SnapshotScores {
+  homeScore: SnapshotScore;
+  awayScore: SnapshotScore;
+}
+
+type SnapshotOverrides = Record<string, SnapshotScores>;
 
 interface SnapshotPayload {
-  input: { overrides: Record<string, { homeScore: number; awayScore: number }> };
+  input: { overrides: SnapshotOverrides };
   output: SimulateResponse;
   games: GameLean[];
 }
@@ -38,21 +46,18 @@ export const generateMetadata = async ({ params }: Props): Promise<Metadata> => 
   };
 };
 
-const isNormalized = (homeScore: number, awayScore: number): boolean =>
-  (homeScore === 1 && awayScore === 0) || (homeScore === 0 && awayScore === 1);
-
 const GameResultsContent = ({
   overrides,
   games,
 }: {
-  overrides: Record<string, { homeScore: number; awayScore: number }>;
+  overrides: SnapshotOverrides;
   games: GameLean[];
 }) => {
   const gameMap = new Map(games.map((g) => [g.id, g]));
   const entries = Object.entries(overrides);
   if (entries.length === 0) return null;
 
-  const weeks = new Map<number, { game: GameLean; homeScore: number; awayScore: number }[]>();
+  const weeks = new Map<number, ({ game: GameLean } & SnapshotScores)[]>();
   for (const [gameId, scores] of entries) {
     const game = gameMap.get(gameId);
     if (!game) continue;
@@ -74,16 +79,10 @@ const GameResultsContent = ({
           <div className="border-t border-stroke" />
           <div className="flex flex-wrap gap-1 px-1 py-3">
             {weekGames.map(({ game, homeScore, awayScore }) => {
-              const normalized = isNormalized(homeScore, awayScore);
-              const homeWon = homeScore > awayScore;
-              const winnerColor = homeWon ? game.home.color : game.away.color;
-              const getScoreLabel = (isHome: boolean) => {
-                if (!normalized) return String(isHome ? homeScore : awayScore);
-                const won = isHome ? homeWon : !homeWon;
-                return won ? 'W' : 'L';
-              };
-              const awayLabel = getScoreLabel(false);
-              const homeLabel = getScoreLabel(true);
+              const { winner, homeLabel, awayLabel } = readSnapshotGameResult(homeScore, awayScore);
+              const homeWon = winner === 'home';
+              const awayWon = winner === 'away';
+              const winnerColor = winner && game[winner].color;
 
               return (
                 <div
@@ -96,11 +95,11 @@ const GameResultsContent = ({
                   }
                 >
                   <div className="flex flex-col items-center gap-0.5">
-                    <span className={`text-xs ${!homeWon ? 'font-black' : 'text-base-content/60'}`}>
+                    <span className={`text-xs ${awayWon ? 'font-black' : 'text-base-content/60'}`}>
                       {game.away.abbrev}
                     </span>
                     <span
-                      className={`font-mono text-xxs ${!homeWon ? 'font-black' : 'text-base-content/70'}`}
+                      className={`font-mono text-xxs ${awayWon ? 'font-black' : 'text-base-content/70'}`}
                     >
                       {awayLabel}
                     </span>

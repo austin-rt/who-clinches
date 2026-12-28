@@ -16,6 +16,10 @@ const config = {
         'text-secondary': 'var(--color-text-secondary)',
         'env-indicator': 'var(--color-env-indicator)',
       },
+      textColor: {
+        error: 'color-mix(in srgb, var(--color-error) 50%, var(--color-base-content))',
+        success: 'color-mix(in srgb, var(--color-success) 50%, var(--color-base-content))',
+      },
       fontSize: {
         xxs: '10px',
         xxxs: '8px',

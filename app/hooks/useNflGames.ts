@@ -1,4 +1,4 @@
-import { useState, useReducer, useEffect, useCallback } from 'react';
+import { useState, useReducer, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import { setSeason } from '@/app/store/appSlice';
 import type { GameLean, TeamMetadata } from '@/app/store/api';
@@ -19,7 +19,7 @@ type GamesAction =
 const gamesReducer = (state: NflGamesState, action: GamesAction): NflGamesState => {
   switch (action.type) {
     case 'fetch':
-      return { ...state, isLoading: true, isError: false };
+      return { ...state, isLoading: state.games.length === 0, isError: false };
     case 'success':
       return {
         games: action.games,
@@ -28,7 +28,7 @@ const gamesReducer = (state: NflGamesState, action: GamesAction): NflGamesState 
         isError: false,
       };
     case 'error':
-      return { ...state, isLoading: false, isError: true };
+      return { games: [], teams: [], isLoading: false, isError: true };
   }
 };
 
@@ -37,16 +37,26 @@ interface NflSimulateState {
   isLoading: boolean;
 }
 
+let lastLoaded: Pick<NflGamesState, 'games' | 'teams'> & { season: number | null } = {
+  games: [],
+  teams: [],
+  season: null,
+};
+
 export const useNflGames = () => {
   const appDispatch = useAppDispatch();
   const season = useAppSelector((state) => state.app.season);
 
   const [state, dispatch] = useReducer(gamesReducer, {
-    games: [],
-    teams: [],
-    isLoading: true,
+    games: lastLoaded.games,
+    teams: lastLoaded.teams,
+    isLoading: lastLoaded.games.length === 0,
     isError: false,
   });
+
+  useLayoutEffect(() => {
+    if (lastLoaded.season !== null) appDispatch(setSeason(lastLoaded.season));
+  }, [appDispatch]);
 
   useEffect(() => {
     let cancelled = false;
@@ -61,12 +71,12 @@ export const useNflGames = () => {
         if (!cancelled) {
           const resolvedSeason = data.season as number;
           appDispatch(setSeason(resolvedSeason));
-          dispatch({
-            type: 'success',
+          lastLoaded = {
             games: data.events ?? [],
             teams: data.teams ?? [],
             season: resolvedSeason,
-          });
+          };
+          dispatch({ type: 'success', ...lastLoaded, season: resolvedSeason });
         }
       })
       .catch(() => {

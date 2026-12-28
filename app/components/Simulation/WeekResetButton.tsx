@@ -9,29 +9,29 @@ import { Button } from '../Button';
 
 interface WeekResetButtonProps {
   weekGames: GameLean[];
-  onReset?: () => void;
   className?: string;
 }
 
-const WeekResetButton = ({ weekGames, onReset, className }: WeekResetButtonProps) => {
+const WeekResetButton = ({ weekGames, className }: WeekResetButtonProps) => {
   const dispatch = useAppDispatch();
   const picks = useAppSelector((state) => state.gamePicks.picks);
   const hasOverrides = weekGames.some((game) => !isPickAtDefault(game, picks[game.id]));
 
   const handleClick = () => {
-    const allCompleted = weekGames.every((game) => game.completed);
-    const targets = allCompleted ? weekGames : weekGames.filter((game) => !game.completed);
-    targets.forEach((game) => dispatch(clearGamePick(game.id)));
-    if (onReset) {
-      onReset();
-    }
+    weekGames.forEach((game) => dispatch(clearGamePick(game.id)));
   };
 
   if (!hasOverrides) return null;
 
   return (
     <div className={cn('flex items-center justify-end', className)}>
-      <Button.Stroked size="md" color="primary" onClick={handleClick} className="text-xs">
+      <Button.Stroked
+        data-testid="week-reset-button"
+        size="md"
+        color="primary"
+        onClick={handleClick}
+        className="text-xs"
+      >
         Reset Week
       </Button.Stroked>
     </div>

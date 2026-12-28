@@ -8,10 +8,9 @@ import { WeekResetButton } from '../Simulation';
 
 interface ExpandedWeekGroupProps {
   weekGames: GameLean[];
-  onReset?: () => void;
 }
 
-const ExpandedWeekGroup = ({ weekGames, onReset }: ExpandedWeekGroupProps) => {
+const ExpandedWeekGroup = ({ weekGames }: ExpandedWeekGroupProps) => {
   const [isOpen, setIsOpen] = useState(true);
   const weekNumber = weekGames[0]?.week ?? 0;
 
@@ -42,7 +41,7 @@ const ExpandedWeekGroup = ({ weekGames, onReset }: ExpandedWeekGroupProps) => {
   }
 
   return (
-    <div className="collapse collapse-arrow bg-base-100">
+    <div data-testid={`week-${weekNumber}`} className="collapse collapse-arrow bg-base-100">
       <input type="checkbox" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} />
       <div className="collapse-title flex items-center justify-between gap-3">
         <h3 className="text-base font-semibold">
@@ -50,7 +49,7 @@ const ExpandedWeekGroup = ({ weekGames, onReset }: ExpandedWeekGroupProps) => {
         </h3>
       </div>
       <div className="collapse-content">
-        <WeekResetButton weekGames={weekGames} onReset={onReset} className="px-2 pb-2" />
+        <WeekResetButton weekGames={weekGames} className="px-2 pb-2" />
         <div className="flex flex-col gap-4">
           {weekDays.map((day) => (
             <DaySection key={day.label} games={day.games} label={day.label} />

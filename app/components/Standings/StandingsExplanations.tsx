@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import TeamLogo from '@/app/components/Common/TeamLogo';
 import { StandingEntry } from '@/app/store/api';
 import { useMemo } from 'react';
 
@@ -74,12 +74,12 @@ const StandingRow = ({ standing, isLastRow }: { standing: StandingEntry; isLastR
     <div className="flex items-center gap-2">
       <span className="text-base font-semibold">{standing.rank}.</span>
       {standing.logo && (
-        <Image
+        <TeamLogo
           src={standing.logo}
           alt={standing.abbrev}
           width={48}
           height={48}
-          className="pointer-events-none h-12 w-auto object-contain"
+          className="pointer-events-none h-12 w-auto"
           unoptimized
         />
       )}

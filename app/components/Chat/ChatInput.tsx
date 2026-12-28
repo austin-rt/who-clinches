@@ -23,7 +23,7 @@ const ChatInput = ({
 }: ChatInputProps) => (
   <form
     onSubmit={onSubmit}
-    className={`flex items-stretch border-t border-base-300 px-4 py-3${disabled ? 'pointer-events-none opacity-50' : ''}`}
+    className={`flex items-stretch border-t border-base-300 px-4 py-3 ${disabled ? 'pointer-events-none opacity-50' : ''}`}
   >
     <textarea
       ref={inputRef}

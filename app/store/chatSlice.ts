@@ -1,9 +1,11 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
 
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  pending?: boolean;
 }
 
 interface ChatSession {
@@ -26,6 +28,8 @@ interface ChatState {
   activeSessionIndex: number;
   drawerOpen: boolean;
   email: string | null;
+  signInLinkSent: boolean;
+  isMaintainer: boolean;
   usage: UsageInfo | null;
   history: ChatSession[];
 }
@@ -35,6 +39,8 @@ const initialState: ChatState = {
   activeSessionIndex: 0,
   drawerOpen: true,
   email: null,
+  signInLinkSent: false,
+  isMaintainer: false,
   usage: null,
   history: [],
 };
@@ -83,10 +89,30 @@ const chatSlice = createSlice({
       state.activeSessionIndex = 0;
     },
     setEmail: (state, action: PayloadAction<string | null>) => {
+      if (action.payload !== state.email) state.isMaintainer = false;
       state.email = action.payload;
+      if (action.payload) state.signInLinkSent = false;
+    },
+    setIsMaintainer: (state, action: PayloadAction<boolean>) => {
+      state.isMaintainer = action.payload;
+    },
+    setSignInLinkSent: (state, action: PayloadAction<boolean>) => {
+      state.signInLinkSent = action.payload;
+    },
+    signOut: (state) => {
+      state.email = null;
+      state.isMaintainer = false;
+      state.usage = null;
     },
     setUsage: (state, action: PayloadAction<UsageInfo | null>) => {
       state.usage = action.payload;
+    },
+    restoreFreeMessages: (state) => {
+      state.usage = {
+        freeRemaining: FREE_WINDOW_LIMIT,
+        creditsRemaining: state.usage?.creditsRemaining ?? 0,
+        source: null,
+      };
     },
     addToHistory: (state, action: PayloadAction<ChatSession>) => {
       state.history = [action.payload, ...state.history].slice(0, 20);
@@ -126,6 +152,10 @@ export const {
   removeSession,
   clearSessions,
   setEmail,
+  setSignInLinkSent,
+  setIsMaintainer,
+  signOut,
+  restoreFreeMessages,
   setUsage,
   addToHistory,
   removeFromHistory,

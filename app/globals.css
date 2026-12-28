@@ -161,6 +161,15 @@ html[data-mode='dark'] {
     @apply border border-base-300;
   }
 
+  html[data-mode='dark'] .team-logo {
+    filter: drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 0.5px #fff);
+  }
+
+  html[data-mode='dark'] .conference-logo {
+    @apply rounded-sm bg-white;
+    box-shadow: 0 0 0 3px #fff;
+  }
+
   .toggle.bg-transparent::before {
     background-color: var(--toggle-border-color);
   }
@@ -170,7 +179,7 @@ html[data-mode='dark'] {
   }
 
   .chat-bubble-sent {
-    @apply max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2 text-sm;
+    @apply col-span-full max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2 text-sm;
 
     html[data-mode='light'] &,
     html:not([data-mode='dark']) & {
@@ -184,7 +193,7 @@ html[data-mode='dark'] {
   }
 
   .chat-bubble-received {
-    @apply max-w-[85%] rounded-2xl rounded-bl-sm bg-base-300 px-4 py-2 text-sm text-base-content;
+    @apply col-span-full max-w-[85%] rounded-2xl rounded-bl-sm bg-base-300 px-4 py-2 text-sm text-base-content;
   }
 
   .chat-input {
@@ -215,8 +224,7 @@ html[data-mode='dark'] {
   }
 
   .chat-search-bar {
-    @apply flex cursor-text items-center gap-2 rounded-xl bg-base-100 px-3 py-3;
-    border: 1px solid color-mix(in srgb, var(--color-base-content) 20%, transparent);
+    @apply flex cursor-text items-center gap-2 rounded-xl border border-stroke bg-base-100 px-3 py-3;
     transition:
       border-color 0.2s,
       box-shadow 0.2s;
@@ -243,14 +251,25 @@ html[data-mode='dark'] {
     }
   }
 
-  .chat-search-input {
-    @apply w-full bg-transparent text-base-content outline-none;
+  .chat-search-field {
+    @apply grid min-w-0 flex-1 items-center;
     font-size: 16px;
     line-height: 1.25rem;
 
-    &::placeholder {
-      color: color-mix(in srgb, var(--color-base-content) 40%, transparent);
+    & > * {
+      grid-area: 1 / 1;
     }
+  }
+
+  .chat-search-example {
+    @apply pointer-events-none;
+    color: color-mix(in srgb, var(--color-base-content) 70%, transparent);
+  }
+
+  .chat-search-input {
+    @apply h-full w-full bg-transparent text-base-content outline-none;
+    font-size: inherit;
+    line-height: inherit;
   }
 
   .chat-search-send {
