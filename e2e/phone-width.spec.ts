@@ -31,6 +31,23 @@ test('the share box keeps the page margin on a phone', async ({ page }) => {
   expect(x + width).toBeLessThanOrEqual(344);
 });
 
+for (const path of ['/nfl', '/nfl/nfc', '/nfl/nfc/north']) {
+  test(`${path} shows the example of its filter box whole on a phone`, async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(path, { waitUntil: 'load' });
+
+    const roomLeft = await page.getByTestId('filter-input').evaluate((element) => {
+      const input = element as HTMLInputElement;
+      const pen = document.createElement('canvas').getContext('2d')!;
+      const { fontWeight, fontSize, fontFamily } = getComputedStyle(input, '::placeholder');
+      pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+      return input.clientWidth - pen.measureText(input.placeholder).width;
+    });
+
+    expect(roomLeft).toBeGreaterThanOrEqual(0);
+  });
+}
+
 for (const conf of CONFERENCES) {
   test(`/cfb/${conf} does not scroll sideways on a phone after Simulate`, async ({ page }) => {
     await simulateOnPhone(page, `/cfb/${conf}`);
