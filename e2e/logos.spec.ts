@@ -48,6 +48,19 @@ for (const mode of MODES) {
   });
 }
 
+test('every conference logo in the CFB menu is outlined in dark mode', async ({ page }) => {
+  await storeUi(page, { mode: 'dark' });
+  await page.goto('/feedback', { waitUntil: 'load' });
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
+
+  const outlined = await page
+    .getByTestId('nav-menu-CFB')
+    .locator('img')
+    .evaluateAll((images) => images.map((image) => getComputedStyle(image).filter !== 'none'));
+
+  expect(outlined).toEqual(Array(10).fill(true));
+});
+
 for (const viewport of [PHONES[0], DESKTOP]) {
   for (const path of ['/cfb/sec', '/nfl']) {
     for (const view of ['picks', 'scores'] as const) {

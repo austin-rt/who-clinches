@@ -226,12 +226,12 @@ const CfbDropdown = ({ isNonProd }: { isNonProd: boolean }) => {
           <li key={key}>
             <NavLink href={`/cfb/${key}`} className="flex items-center gap-2 font-semibold">
               {logo && (
-                <Image
+                <TeamLogo
                   src={logo}
                   alt={metadata.name}
                   width={20}
                   height={20}
-                  className="h-5 w-5 object-contain"
+                  className="h-5 w-5"
                   unoptimized
                 />
               )}
