@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { MODES, contrastOf, storeUi } from './helpers';
 
 const FAN = 'fan@example.com';
 
@@ -74,6 +75,23 @@ for (const [reason, text] of [
 
     await expect(page.getByTestId('sign-in-success')).toBeVisible();
   });
+}
+
+for (const mode of MODES) {
+  for (const [auth, kind] of [
+    ['success', 'success'],
+    ['invalid', 'error'],
+  ]) {
+    test(`the ${kind} notice of an opened link can be read in ${mode} mode`, async ({ page }) => {
+      await storeUi(page, { mode });
+      await answerSignIn(page, { email: null });
+      await page.goto(`/?auth=${auth}`, { waitUntil: 'load' });
+      const notice = page.getByTestId('sign-in-notice');
+      await expect(notice).toBeVisible();
+
+      expect(await contrastOf(notice)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 }
 
 test('the notice of a used link is gone once its replacement signed the visitor in', async ({
