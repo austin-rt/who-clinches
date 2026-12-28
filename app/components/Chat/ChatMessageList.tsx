@@ -38,6 +38,7 @@ const ChatMessageList = ({
     {messages.map((msg) => (
       <div key={msg.id} className={`chat ${msg.role === 'user' ? 'chat-end' : 'chat-start'}`}>
         <div
+          data-testid="chat-message"
           className={`${msg.role === 'user' ? 'chat-bubble-sent' : 'chat-bubble-received'} ${msg.pending ? 'opacity-50' : ''}`}
         >
           {msg.content}

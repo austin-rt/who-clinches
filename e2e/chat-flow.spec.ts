@@ -24,6 +24,30 @@ test('chat drawer opens, sends message, streams response, and closes', async ({ 
   await expect(drawer).not.toBeVisible();
 });
 
+test('a short message and its short answer each stay on one line', async ({ page }) => {
+  await page.route('**/api/chat', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'data: {"type":"delta","text":"Hi there."}\n\ndata: {"type":"done"}\n\n',
+    })
+  );
+  await page.goto('/cfb/sec', { waitUntil: 'load' });
+  await page.getByTestId('chat-trigger').fill('Hello to you');
+  await page.getByTestId('chat-trigger').press('Enter');
+  const messages = page.getByTestId('chat-message');
+  await expect(messages).toHaveText(['Hello to you', 'Hi there.']);
+
+  const lines = await messages.evaluateAll((bubbles) =>
+    bubbles.map((bubble) => {
+      const text = document.createRange();
+      text.selectNodeContents(bubble);
+      return new Set([...text.getClientRects()].map(({ top }) => Math.round(top))).size;
+    })
+  );
+
+  expect(lines).toEqual([1, 1]);
+});
+
 test('open chat drawer locks background scroll on mobile and restores position on close', async ({
   page,
 }) => {

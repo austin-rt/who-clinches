@@ -179,7 +179,7 @@ html[data-mode='dark'] {
   }
 
   .chat-bubble-sent {
-    @apply max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2 text-sm;
+    @apply col-span-full max-w-[85%] rounded-2xl rounded-br-sm px-4 py-2 text-sm;
 
     html[data-mode='light'] &,
     html:not([data-mode='dark']) & {
@@ -193,7 +193,7 @@ html[data-mode='dark'] {
   }
 
   .chat-bubble-received {
-    @apply max-w-[85%] rounded-2xl rounded-bl-sm bg-base-300 px-4 py-2 text-sm text-base-content;
+    @apply col-span-full max-w-[85%] rounded-2xl rounded-bl-sm bg-base-300 px-4 py-2 text-sm text-base-content;
   }
 
   .chat-input {
