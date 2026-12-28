@@ -3,6 +3,7 @@
 import Image, { type ImageProps } from 'next/image';
 import { useUIState } from '@/app/store/useUI';
 import { cn } from '@/lib/utils';
+import { darkLogo } from '@/lib/utils/darkLogo';
 
 interface TeamLogoProps extends Omit<ImageProps, 'src'> {
   src: string;
@@ -13,7 +14,7 @@ const TeamLogo = ({ src, className, alt, ...props }: TeamLogoProps) => {
 
   return (
     <Image
-      src={mode === 'dark' ? src.replace('/500/', '/500-dark/') : src}
+      src={mode === 'dark' ? darkLogo(src) : src}
       alt={alt}
       className={cn('team-logo object-contain', className)}
       {...props}
