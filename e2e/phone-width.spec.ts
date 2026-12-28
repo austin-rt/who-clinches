@@ -36,12 +36,15 @@ for (const path of ['/nfl', '/nfl/nfc', '/nfl/nfc/north']) {
     await page.setViewportSize(PHONE);
     await page.goto(path, { waitUntil: 'load' });
 
-    const roomLeft = await page.getByTestId('filter-input').evaluate((element) => {
+    const roomLeft = await page.getByTestId('filter-input').evaluate(async (element) => {
       const input = element as HTMLInputElement;
       const pen = document.createElement('canvas').getContext('2d')!;
       const { fontWeight, fontSize, fontFamily } = getComputedStyle(input, '::placeholder');
       pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-      return input.clientWidth - pen.measureText(input.placeholder).width;
+      await document.fonts.load(pen.font, input.placeholder);
+      const { paddingLeft, paddingRight } = getComputedStyle(input);
+      const room = input.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      return room - pen.measureText(input.placeholder).width;
     });
 
     expect(roomLeft).toBeGreaterThanOrEqual(0);

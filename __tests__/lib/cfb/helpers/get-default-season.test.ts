@@ -74,6 +74,7 @@ describe('getDefaultSeasonFromCfbd', () => {
     jest.setSystemTime(new Date('2026-12-20T12:00:00Z'));
     mockGetCalendar.mockResolvedValueOnce(calendarOf2026);
     await getDefaultSeasonFromCfbd();
+    mockStored.clear();
     mockGetCalendar.mockRejectedValue(new Error('API Error'));
 
     expect(await getDefaultSeasonFromCfbd()).toBe(2026);
