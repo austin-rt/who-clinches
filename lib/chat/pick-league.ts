@@ -20,7 +20,7 @@ export interface LeagueChoice {
 }
 
 export const ASKS_WHICH_TEAMS_CAN =
-  /(?<!\bother )\bteams\b(?!.*\bneed\b).*\bif they (win|beat|lose)\b/i;
+  /(?<!\bother )\bteams\b(?!.*\b(need|have to|them)\b).*\bif they (win|beat|lose)\b/i;
 const REFERS_BACK = /\b(they|them|their|theirs|that team|this team)\b/i;
 const NAMES_ITS_OWN_TEAMS =
   /\b(who|nobody|no one|(any|every)(one|body)|teams|(each|every|any|which|what) team)\b.*\b(they|their|theirs)\b/i;
@@ -69,6 +69,15 @@ const NFL_ABBREVIATIONS = toWords(
 const GOES_TO =
   /\b(go|goes|going|went|gone|travel\w*|head(s|ed|ing)?|trips?|fly|flies|flying|flew|move[sd]?|moving|comes?|coming|came|gets?|getting|got|make it|makes it|made it|making it|way|tickets?|back|returns?|returning) to $/i;
 const MAKES_IT_TO = /(?<!\bwhat )\b(makes?|made|reach(es|ed)?) $/i;
+const PLACE_WORDS = [/\bin $/i, GOES_TO, MAKES_IT_TO];
+
+const isPlaceAfter = (before: string, placeWords = PLACE_WORDS): boolean =>
+  placeWords.some((words) => words.test(before));
+
+const leaveOutTitleGameCity = (message: string): string =>
+  message.replace(/\bcharlotte\b/gi, (city, start: number) =>
+    isPlaceAfter(message.slice(0, start)) ? '' : city
+  );
 
 const isInside = (name: string, longer: string): boolean =>
   longer.length > name.length && longer.includes(name);
@@ -76,22 +85,21 @@ const isInside = (name: string, longer: string): boolean =>
 const findNflNames = (message: string, isAboutCollege: boolean) => {
   const matches = [...message.matchAll(NFL_NAMES), ...message.matchAll(NFL_ABBREVIATIONS)];
   const isAlone = new Set(matches.map((match) => match[0].toLowerCase())).size === 1;
-  const placeWords = [/\bin $/i, GOES_TO, MAKES_IT_TO];
-  if (isAboutCollege && isAlone) placeWords.push(/\bat $/i);
-  return matches.map((match) => {
-    const before = message.slice(0, match.index);
-    return {
-      name: match[0].toLowerCase(),
-      isPlace: placeWords.some((words) => words.test(before)),
-    };
-  });
+  const placeWords = isAboutCollege && isAlone ? [...PLACE_WORDS, /\bat $/i] : PLACE_WORDS;
+  return matches.map((match) => ({
+    name: match[0].toLowerCase(),
+    isPlace: isPlaceAfter(message.slice(0, match.index), placeWords),
+  }));
 };
 
 const findSharedCities = (message: string, nflNames: ReturnType<typeof findNflNames>): string[] =>
   nflNames.flatMap(({ name, isPlace }) => {
     const teams = findTeamsInCity(name);
     const isSettled = teams.some((t) => toWords([t.name], 'i').test(message));
-    const meansEach = toWords([`(both|either|which|the two) ${name}`, `${name} teams`], 'i');
+    const meansEach = toWords(
+      [`(both|either|which|any|the two) ${name}`, `an? ${name} team`, `${name} teams`],
+      'i'
+    );
     const isClear = isPlace || isSettled || meansEach.test(message);
     return isClear || teams.length < 2 ? [] : teams.map((t) => t.displayName);
   });
@@ -101,7 +109,7 @@ const splitLeagues = (
   matcher: TeamMatcher,
   conf: CFBConferenceAbbreviation | null,
   onNflPage: boolean
-): { college: NamedTeams[]; asksNfl: boolean; sharedCities: string[]; rest: string } => {
+): { college: NamedTeams[]; asksNfl: boolean; sharedCities: string[] } => {
   const collegeNames = matcher.findNamedTeams(message).map(({ name }) => name.toLowerCase());
   const nflNames = findNflNames(message, conf !== null).filter(
     ({ name }) => !collegeNames.some((longer) => isInside(name, longer))
@@ -135,32 +143,34 @@ const splitLeagues = (
     college: named.filter(isCollege),
     asksNfl: saysNfl || !named.every(isCollege),
     sharedCities: findSharedCities(message, onlyNfl),
-    rest,
   };
 };
 
 const settleTeams = (
   named: NamedTeams[],
-  likelyConfs: Array<CFBConferenceAbbreviation | null>
+  namedConf: CFBConferenceAbbreviation | null,
+  pageConf: CFBConferenceAbbreviation | null
 ): Pick<LeagueChoice, 'teams' | 'couldBe'> => {
   const settled = new Set(
     named.filter(({ teams }) => teams.length === 1).flatMap(({ teams }) => teams)
   );
-  const opponentConfs = [...settled].map(resolveTeamConference);
+  const pageAndOpponents = [pageConf, ...[...settled].map(resolveTeamConference)];
   const couldBe: string[] = [];
-  const isIn = (conf: CFBConferenceAbbreviation | null) => (team: TeamIndexEntry) =>
-    conf !== null && resolveTeamConference(team) === conf;
+  const isIn = (confs: Array<CFBConferenceAbbreviation | null>) => (team: TeamIndexEntry) => {
+    const conf = resolveTeamConference(team);
+    return conf !== null && confs.includes(conf);
+  };
 
   for (const { teams } of named) {
     if (teams.some((team) => settled.has(team))) continue;
-    const likely = [...likelyConfs, ...opponentConfs].map((conf) => teams.filter(isIn(conf)));
+    const likely = [[namedConf], pageAndOpponents].map((confs) => teams.filter(isIn(confs)));
     const choices = likely.find((inConf) => inConf.length > 0) ?? teams;
     if (choices.length === 1) settled.add(choices[0]);
     else couldBe.push(...choices.map((team) => `${team.school} (${team.conference})`));
   }
 
   const teams = [...settled];
-  const isLikely = (team: TeamIndexEntry) => likelyConfs.some((conf) => isIn(conf)(team));
+  const isLikely = isIn([namedConf, pageConf]);
   return {
     teams: [...teams.filter(isLikely), ...teams.filter((team) => !isLikely(team))],
     couldBe,
@@ -168,27 +178,25 @@ const settleTeams = (
 };
 
 const pickFromMessage = (
-  message: string,
+  question: string,
   page: string | undefined,
   matcher: TeamMatcher
 ): LeagueChoice & { namesNothing: boolean } => {
+  const message = leaveOutTitleGameCity(matcher.correctNames(question));
   const onNflPage = page === 'NFL';
   const pageConf =
     page && page in CFB_CONFERENCE_METADATA ? (page as CFBConferenceAbbreviation) : null;
   const namedConf = resolveConferenceFromMessage(message);
-  const { college, asksNfl, sharedCities, rest } = splitLeagues(
+  const { college, asksNfl, sharedCities } = splitLeagues(
     message,
     matcher,
     namedConf ?? pageConf,
     onNflPage
   );
-  const isNfl = asksNfl || onNflPage;
-  const canBeMisspelled = !isNfl && !namedConf && college.length === 0;
-  const named = canBeMisspelled ? matcher.findMisspelledTeams(rest) : college;
-  const { teams, couldBe } = settleTeams(named, [namedConf, pageConf]);
+  const { teams, couldBe } = settleTeams(college, namedConf, pageConf);
 
   const teamConf = teams.length > 0 ? resolveTeamConference(teams[0]) : null;
-  const conf = namedConf ?? teamConf ?? (isNfl ? null : pageConf);
+  const conf = namedConf ?? teamConf ?? (asksNfl || onNflPage ? null : pageConf);
   return {
     conf,
     wantsNfl: asksNfl || (onNflPage && !conf),

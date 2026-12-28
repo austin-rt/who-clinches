@@ -5,9 +5,7 @@ export const identifyTeam = (
   query: string,
   isLikely: (team: TeamIndexEntry) => boolean
 ): TeamIndexEntry | string => {
-  const named = matcher.findCandidates(query);
-  const candidates =
-    named.length > 0 ? named : matcher.findMisspelledTeams(query).flatMap(({ teams }) => teams);
+  const candidates = matcher.findCandidates(matcher.correctNames(query));
   const likely = candidates.filter(isLikely);
   const choices = likely.length > 0 ? likely : candidates;
   if (choices.length > 1) {

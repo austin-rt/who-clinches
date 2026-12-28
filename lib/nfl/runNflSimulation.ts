@@ -1,3 +1,4 @@
+import { getDefaultPick } from '../utils/getDefaultPick';
 import type { Game } from '../types';
 import type { NflSimulateResponse } from './types';
 import { calculatePlayoffPicture } from './tiebreaker-rules/core/calculatePlayoffPicture';
@@ -10,25 +11,14 @@ export interface NflOverride {
 export const applyNflOverrides = (games: Game[], overrides: Record<string, NflOverride>): Game[] =>
   games.map((game) => {
     const override = overrides[game.id];
-    if (override) {
+    if (!override && game.completed) return game;
+
+    const pick = override ?? (game.predictedScore ? getDefaultPick(game) : null);
+    if (pick) {
       return {
         ...game,
-        home: { ...game.home, score: override.homeScore },
-        away: { ...game.away, score: override.awayScore },
-        completed: true,
-        state: 'post' as const,
-      };
-    }
-
-    if (game.home.score !== null && game.away.score !== null) {
-      return game;
-    }
-
-    if (game.predictedScore) {
-      return {
-        ...game,
-        home: { ...game.home, score: game.predictedScore.home },
-        away: { ...game.away, score: game.predictedScore.away },
+        home: { ...game.home, score: pick.homeScore },
+        away: { ...game.away, score: pick.awayScore },
         completed: true,
         state: 'post' as const,
       };

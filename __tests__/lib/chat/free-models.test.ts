@@ -23,7 +23,7 @@ jest.mock('@/lib/redis', () => ({
 jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
 
 const NOW = Date.parse('2026-12-27T18:00:00Z');
-const SIX_HOURS = 6 * 60 * 60;
+const ONE_HOUR = 60 * 60;
 const mockFetch = jest.fn<Promise<Response>, [string, RequestInit]>();
 
 const answer = (message: object) => Response.json({ choices: [{ message }] });
@@ -79,8 +79,8 @@ describe('the free models', () => {
   });
 
   it.each([
-    ['a daily allowance used up', 429, { errors: [{ code: 4006 }] }, {}, SIX_HOURS],
-    ['the documented allowance code', 429, { errors: [{ code: 3036 }] }, {}, SIX_HOURS],
+    ['a daily allowance used up', 429, { errors: [{ code: 4006 }] }, {}, ONE_HOUR],
+    ['the documented allowance code', 429, { errors: [{ code: 3036 }] }, {}, ONE_HOUR],
     ['a refusal that names its wait', 429, {}, { 'retry-after': '42' }, 42],
     ['a refusal that names no wait', 429, {}, {}, 300],
     ['a key that was cut off', 403, {}, {}, 300],
@@ -216,10 +216,10 @@ describe('the free models', () => {
   });
 
   it('are listed with the time each comes back', async () => {
-    store.set('chat:rest:cloudflare', NOW + SIX_HOURS * 1000);
+    store.set('chat:rest:cloudflare', NOW + ONE_HOUR * 1000);
 
     expect(await getRestingProviders()).toEqual([
-      { name: 'cloudflare', until: '2026-12-28T00:00:00.000Z' },
+      { name: 'cloudflare', until: '2026-12-27T19:00:00.000Z' },
     ]);
   });
 });

@@ -18,6 +18,14 @@ import type { GameTeam, NflGame, NflStandingEntry, NflTieLog } from '@/lib/nfl/t
 export const formatProjection = (entries: NflStandingEntry[]): string =>
   entries.map((e) => `${e.seed}. ${e.displayName} ${formatRecord(e.record)}`).join(', ');
 
+const formatForecast = (conference: string, entries: NflStandingEntry[]): string =>
+  entries
+    .map(
+      (e) =>
+        `The projected ${e.seed} seed in the ${conference} is the ${e.displayName}, who finish ${formatRecord(e.record)}.`
+    )
+    .join('\n');
+
 interface Race {
   leader: NflStandingEntry;
   alive: NflStandingEntry[];
@@ -191,7 +199,7 @@ export const formatNflContext = (games: NflGame[], season: number): string => {
       ? `Next games:\n${formatWeeks(next, (g) => `${g.away.abbrev} at ${g.home.abbrev}`)}`
       : 'Every regular season game has been played.',
     left.length > 0
-      ? `Projected final seeds if the favorite wins every game left${live.length > 0 ? ' and the team ahead now wins each game being played' : ''}. A projection, not a result:\nAFC: ${formatProjection(projected.afc)}\nNFC: ${formatProjection(projected.nfc)}`
+      ? `Projected final seeds if the favorite wins every game left${live.length > 0 ? ' and the team ahead now wins each game being played' : ''}. A projection, not a result:\n${formatForecast('AFC', projected.afc)}\n${formatForecast('NFC', projected.nfc)}`
       : '',
   ]
     .filter(Boolean)

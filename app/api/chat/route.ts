@@ -208,13 +208,15 @@ const executeSimulateTool = async (
   );
 
   if (scenario === 'home_wins') {
-    presetLabel = 'the home team wins every conference game, played or not';
+    presetLabel =
+      'the home team wins every conference game of the season, the games already played included';
     for (const g of confGames) {
       overridesMap[g._id] = { homeScore: 1, awayScore: 0 };
     }
     totalResolved = Object.keys(overridesMap).length;
   } else if (scenario === 'away_wins') {
-    presetLabel = 'the away team wins every conference game, played or not';
+    presetLabel =
+      'the away team wins every conference game of the season, the games already played included';
     for (const g of confGames) {
       overridesMap[g._id] = { homeScore: 0, awayScore: 1 };
     }

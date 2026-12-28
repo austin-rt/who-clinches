@@ -30,6 +30,7 @@ const matcher = createTeamMatcher([
   makeTeam(18, 'Buffalo', 'Mid-American', 'Bulls', ['BUF']),
   makeTeam(19, 'Miami', 'ACC', 'Hurricanes', ['MIA']),
   makeTeam(20, 'Pittsburgh', 'ACC', 'Panthers'),
+  makeTeam(21, 'Charlotte', 'American Athletic', '49ers'),
 ]);
 
 const pick = (message: string, page?: string, earlier: string[] = []) => {
@@ -115,10 +116,17 @@ describe('pickLeague', () => {
     ],
     [
       'the team on the page before the other',
-      'What if Alabama beats the Tigers?',
-      'acc',
-      ['Clemson', 'Alabama'],
+      'What if Alabama beats the Cowboys?',
+      'big12',
+      ['Oklahoma State', 'Alabama'],
       [],
+    ],
+    [
+      'nobody when the page and the opponent each have one',
+      'What if Louisville beats the Tigers?',
+      'sec',
+      ['Louisville'],
+      ['Auburn (SEC)', 'LSU (SEC)', 'Clemson (ACC)'],
     ],
     ['the one in the conference it names', 'Can the Tigers win the ACC?', 'sec', ['Clemson'], []],
     [
@@ -146,6 +154,8 @@ describe('pickLeague', () => {
     ['no NFL team for a city it is played in', 'Who won in New York?', 'NFL', [], []],
     ['nobody to ask about for a city with one NFL team', 'What if Dallas loses?', 'NFL', [], []],
     ['nobody to ask about for both teams of a city', 'Which LA team is better?', 'NFL', [], []],
+    ['nobody to ask about for any team of a city', 'Is any New York team in?', 'NFL', [], []],
+    ['nobody to ask about for a team of a city', 'Is a New York team in?', 'NFL', [], []],
     ['nobody to ask about for the teams of a city', 'Are the New York teams in?', 'NFL', [], []],
     ['no NFL team for a school that starts with LA', 'What if LA Tech wins?', 'cusa', [], []],
     [
@@ -156,7 +166,10 @@ describe('pickLeague', () => {
       [],
     ],
     ['no school inside an NFL city', 'Who won at Kansas City?', 'sec', [], []],
-    ['no misspelled team beside a conference', 'Did Clemsen win the SEC?', undefined, [], []],
+    ['a misspelled team', 'Did Clemsen win the SEC?', undefined, ['Clemson'], []],
+    ['a misspelled school whole', 'What if Ohio Sate loses?', undefined, ['Ohio State'], []],
+    ['no school for the title game city', 'Who is going to Charlotte?', 'acc', [], []],
+    ['a school in that city', 'How is Charlotte doing?', 'acc', ['Charlotte'], []],
   ])('names %s', (_name, message, page, teams, couldBe) => {
     expect(pickTeams(message, page)).toEqual([teams, couldBe]);
   });
@@ -194,7 +207,7 @@ describe('pickLeague', () => {
 
   it.each([
     ['to, after losing', 'Who would lose to Dallas?', 'sec'],
-    ['at, with another team', 'What if Houston wins at Dallas?', undefined],
+    ['at, with another team', 'What if Houston wins at Dallas?', 'sec'],
     ['at, on the home page', 'Who won at Dallas?', undefined],
     ['what makes', 'What makes Dallas good?', 'sec'],
   ])('reads a city as a team after "%s"', (_name, message, page) => {
@@ -229,6 +242,8 @@ describe('pickLeague', () => {
     'Who gets in if they lose?',
     'Which other teams get in if they lose?',
     'Which teams need to lose if they win?',
+    'Which teams have to lose if they win?',
+    'Which teams can pass them if they lose?',
   ])('reads "%s" as being about the team before', (message) => {
     expect(pick(message, 'sec', ['How is Michigan?'])).toEqual(['b1g', false]);
   });

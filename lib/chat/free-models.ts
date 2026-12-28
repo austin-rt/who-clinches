@@ -4,6 +4,7 @@ import { redis } from '@/lib/redis';
 const CALL_TIMEOUT_MS = 20_000;
 const SHORT_REST_SECONDS = 60;
 const DEFAULT_REST_SECONDS = 5 * 60;
+const DAY_USED_UP_REST_SECONDS = 60 * 60;
 const MAX_TOKENS = 1024;
 const TEMPERATURE = 0;
 const REFUSED_REQUEST_STATUSES = [400, 413, 422];
@@ -122,19 +123,13 @@ export const getRestingProviders = async (): Promise<Array<{ name: string; until
     }));
 };
 
-const secondsToNextUtcDay = (): number => {
-  const now = new Date();
-  const nextDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return Math.ceil((nextDay - now.getTime()) / 1000);
-};
-
 const readRefusal = async (response: Response): Promise<ProviderRefusal> => {
   const body = await response.json().catch(() => null);
   const code: unknown = body?.errors?.[0]?.code;
   const message = `Answered ${response.status}${typeof code === 'number' ? `, code ${code}` : ''}`;
   if (REFUSED_REQUEST_STATUSES.includes(response.status)) return new ProviderRefusal(message, 0);
   if (CLOUDFLARE_DAY_USED_UP_CODES.includes(code))
-    return new ProviderRefusal(message, secondsToNextUtcDay());
+    return new ProviderRefusal(message, DAY_USED_UP_REST_SECONDS);
   const retryAfter = Number.parseInt(response.headers.get('retry-after') ?? '', 10);
   if (retryAfter > 0) return new ProviderRefusal(message, retryAfter);
   return new ProviderRefusal(

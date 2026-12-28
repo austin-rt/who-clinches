@@ -120,23 +120,49 @@ describe('createTeamMatcher', () => {
     expect(matcher.findNamedTeams('did they miss the bowl?')).toEqual([]);
   });
 
+  it('finds a short school in lower case', () => {
+    const lsu = { ...TEAMS[0], school: 'LSU', alternateNames: [] };
+    expect(createTeamMatcher([lsu]).findNamedTeams('did lsu win?')).toEqual([
+      { name: 'LSU', teams: [lsu] },
+    ]);
+  });
+
   it.each([
-    ['a letter left out', 'What if Alabma loses?', ['Alabama']],
-    ['two letters swapped', 'How is alabmaa doing?', ['Alabama']],
-    ['two letters wrong in a school', 'What if Oklohama loses?', ['Oklahoma']],
-    ['no nickname with two letters wrong', 'Did the Volanteirs win?', []],
-    ['the longer of two schools it is close to', 'Can Texs A&M win?', ['Texas A&M']],
-    ['two misspelled teams', 'Tenesee or ohoi state?', ['Ohio State', 'Tennessee']],
-    ['no school two letters off in more words', 'Can okla hom win?', []],
-    ['a name of several words', 'Can ohio stat win?', ['Ohio State']],
-    ['no short name', 'What if Texs loses?', []],
-    ['no name that starts with another letter', 'Did the Tuckeyes win?', []],
-    ['no word of a plain question', 'Who has the hardest path to the title?', []],
-    ['no short name with two letters wrong', 'Did the Buckoyos win?', []],
-    ['no other name a school goes by', 'Did the Crimsons win?', []],
-    ['no word that is close to a name', 'Can they clinch sooner?', []],
-  ])('finds a misspelled team: %s', (_name, question, schools) => {
-    const found = matcher.findMisspelledTeams(question).flatMap(({ teams }) => teams);
-    expect(found.map((team) => team.school)).toEqual(schools);
+    ['a letter left out', 'What if Alabma loses?', 'What if Alabama loses?'],
+    ['two letters swapped', 'How is alabmaa doing?', 'How is Alabama doing?'],
+    ['two letters wrong in a school', 'What if Oklohama loses?', 'What if Oklahoma loses?'],
+    ['the longer of two schools it is close to', 'Can Texs A&M win?', 'Can Texas A&M win?'],
+    ['two misspelled teams', 'Tenesee or ohoi state?', 'Tennessee or Ohio State?'],
+    ['a name of several words', 'Can ohio stat win?', 'Can Ohio State win?'],
+    ['a misspelled nickname', 'Did the Volunters win?', 'Did the Volunteers win?'],
+  ])('corrects %s', (_name, question, corrected) => {
+    expect(matcher.correctNames(question)).toBe(corrected);
+  });
+
+  it.each([
+    ['a nickname with two letters wrong', 'Did the Volanteirs win?'],
+    ['a school two letters off in more words', 'Can okla hom win?'],
+    ['words two letters off a school of two', 'Do they make or miss the playoffs?'],
+    ['a school of seven letters with two wrong', 'What if Alibema loses?'],
+    ['a short name', 'What if Texs loses?'],
+    ['a name that starts with another letter', 'Did the Tuckeyes win?'],
+    ['a plain question', 'Who has the hardest path to the title?'],
+    ['a short name with two letters wrong', 'Did the Buckoyos win?'],
+    ['another name a school goes by', 'Did the Crimsons win?'],
+    ['a word that is close to a name', 'Can they clinch sooner?'],
+  ])('leaves %s as it is', (_name, question) => {
+    expect(matcher.correctNames(question)).toBe(question);
+  });
+
+  it('leaves a school that is close to another as it is', () => {
+    const close = ['Northern', 'Northerm'].map((school) => ({ ...TEAMS[0], school }));
+    expect(createTeamMatcher(close).correctNames('Did Northern win?')).toBe('Did Northern win?');
+  });
+
+  it('corrects a school of three words', () => {
+    const sanDiego = { ...TEAMS[0], school: 'San Diego State' };
+    expect(createTeamMatcher([sanDiego]).correctNames('Did San Deigo State win?')).toBe(
+      'Did San Diego State win?'
+    );
   });
 });

@@ -100,6 +100,12 @@ describe('formatNflContext', () => {
     );
   });
 
+  it('names each projected seed with the record it finishes on', () => {
+    expect(text).toContain(
+      'The projected 1 seed in the AFC is the Buffalo Bills, who finish 4-0.\n'
+    );
+  });
+
   it('says a division is clinched once no other team can reach the leader', () => {
     const clinched = [...NFL_SEASON.slice(0, 5), makeNflGame(5, ['NE', 3], ['BUF', 10])];
     const seeds = formatNflContext(clinched, 2026);
