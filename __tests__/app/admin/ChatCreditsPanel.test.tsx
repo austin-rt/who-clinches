@@ -18,6 +18,11 @@ const NO_STATS = {
 
 const onRefresh = jest.fn();
 
+const scrolled = jest.fn();
+Element.prototype.scrollIntoView = function (this: Element, options) {
+  scrolled(this.getAttribute('data-testid'), options);
+};
+
 const grantFive = () => {
   render(<ChatCreditsPanel creditStats={NO_STATS} onRefresh={onRefresh} showMessage={() => {}} />);
   fireEvent.change(screen.getByTestId('credit-grant-id'), { target: { value: 'fan@example.com' } });
@@ -41,6 +46,18 @@ describe('ChatCreditsPanel', () => {
 
     await expectAnswer('Granted 5 credits → balance: 12');
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('scrolls its answer into view, so a button low on the screen still shows it', async () => {
+    mockAdminFetch.mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: 'User not found' }),
+    });
+
+    grantFive();
+
+    await expectAnswer('User not found');
+    expect(scrolled).toHaveBeenCalledWith('credit-action-answer', { block: 'nearest' });
   });
 
   it('shows why a grant was refused, and refreshes nothing', async () => {

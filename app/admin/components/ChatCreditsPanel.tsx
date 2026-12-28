@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
@@ -132,6 +132,11 @@ export default function ChatCreditsPanel({
   const adminFetch = useAdminFetch();
   const [creditActionLoading, setCreditActionLoading] = useState(false);
   const [creditAnswer, setCreditAnswer] = useState<{ text: string; failed: boolean } | null>(null);
+  const answerRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (creditAnswer) answerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [creditAnswer]);
 
   const copyToClipboard = useCallback(
     (text: string) => {
@@ -296,6 +301,7 @@ export default function ChatCreditsPanel({
           onSubmit={handleCreditAction}
         />
         <p
+          ref={answerRef}
           role="status"
           data-testid="credit-action-answer"
           className={cn('text-sm', creditAnswer?.failed ? 'text-error' : 'text-success')}
