@@ -95,6 +95,32 @@ describe('the free models', () => {
     ]);
   });
 
+  it('stop, ask no other provider and rest none when the visitor leaves', async () => {
+    const leaving = new AbortController();
+    mockFetch.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) =>
+          init.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        )
+    );
+
+    const asked = askFreeModel(
+      [{ role: 'user', content: 'Who leads?' }],
+      [],
+      undefined,
+      leaving.signal
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    leaving.abort();
+
+    await expect(asked).rejects.toThrow();
+    expect([
+      askedNames(),
+      mockFetch.mock.calls[0][1].signal?.aborted,
+      mockSet.mock.calls.length,
+    ]).toEqual([['nvidia'], true, 0]);
+  }, 2000);
+
   it('rest a provider for a minute when the connection fails', async () => {
     mockFetch.mockImplementation((url) =>
       isNvidia(url)

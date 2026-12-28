@@ -144,8 +144,10 @@ const askProvider = async (
   provider: Provider,
   messages: ModelMessage[],
   tools: ModelTool[],
-  requiredTool?: string
+  requiredTool?: string,
+  signal?: AbortSignal
 ): Promise<ModelAnswer> => {
+  const timeout = AbortSignal.timeout(CALL_TIMEOUT_MS);
   const response = await fetch(provider.url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${provider.key}`, 'Content-Type': 'application/json' },
@@ -162,7 +164,7 @@ const askProvider = async (
       temperature: TEMPERATURE,
       chat_template_kwargs: { enable_thinking: false },
     }),
-    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!response.ok) throw await readRefusal(response);
 
@@ -183,7 +185,8 @@ const askProvider = async (
 export const askFreeModel = async (
   messages: ModelMessage[],
   tools: ModelTool[],
-  requiredTool?: string
+  requiredTool?: string,
+  signal?: AbortSignal
 ): Promise<ModelAnswer> => {
   const providers = getProviders();
   if (Math.random() < 0.5) providers.reverse();
@@ -191,8 +194,9 @@ export const askFreeModel = async (
   for (const provider of providers) {
     if ((await getRestSeconds(provider)) > 0) continue;
     try {
-      return await askProvider(provider, messages, tools, requiredTool);
+      return await askProvider(provider, messages, tools, requiredTool, signal);
     } catch (error) {
+      if (signal?.aborted) throw error;
       await logError(error, { action: 'chat-model-refused', provider: provider.name });
       await rest(
         provider,

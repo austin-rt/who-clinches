@@ -830,7 +830,8 @@ export const POST = async (request: NextRequest) => {
             const reply = await askFreeModel(
               messages,
               round < MAX_TOOL_ROUNDS ? tools : [],
-              round === 0 && mustSimulate ? whatIfTool.name : undefined
+              round === 0 && mustSimulate ? whatIfTool.name : undefined,
+              request.signal
             );
             inputTokens += reply.inputTokens;
             outputTokens += reply.outputTokens;
