@@ -69,6 +69,38 @@ test.describe('with a mouse', () => {
       await page.keyboard.press('Tab');
       await expect(menu.locator(':focus')).toHaveCount(0);
     });
+
+    for (const key of ['Enter', ' ']) {
+      test(`${key === ' ' ? 'Space' : key} opens the ${name} menu again after Escape`, async ({
+        page,
+      }) => {
+        await page.goto(START, { waitUntil: 'load' });
+        const menu = page.getByTestId(`nav-menu-${name}`);
+        await page.getByTestId(`nav-${name}`).focus();
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+
+        await page.keyboard.press(key);
+
+        await expect(menu).toBeVisible();
+      });
+    }
+
+    test(`a click opens the ${name} menu again after Escape, with the pointer still on it`, async ({
+      page,
+    }) => {
+      await page.goto(START, { waitUntil: 'load' });
+      const menu = page.getByTestId(`nav-menu-${name}`);
+      await page.getByTestId(`nav-${name}`).hover();
+      await page.getByTestId(`nav-${name}`).focus();
+      await expect(menu).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+
+      await page.getByTestId(`nav-${name}`).click();
+
+      await expect(menu).toBeVisible();
+    });
   }
 });
 

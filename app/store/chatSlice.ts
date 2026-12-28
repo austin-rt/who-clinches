@@ -101,7 +101,7 @@ const chatSlice = createSlice({
     signOut: (state) => {
       state.email = null;
       state.isMaintainer = false;
-      state.usage = { freeRemaining: FREE_WINDOW_LIMIT, creditsRemaining: 0, source: null };
+      state.usage = null;
     },
     setUsage: (state, action: PayloadAction<UsageInfo | null>) => {
       state.usage = action.payload;

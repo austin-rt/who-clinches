@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import ChatFooter from '@/app/components/Chat/ChatFooter';
 import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
 
@@ -12,6 +12,7 @@ const signInLink = {
   sent: false,
   error: null,
   send: jest.fn(),
+  useAnotherAddress: jest.fn(),
 };
 
 const baseProps = {
@@ -67,6 +68,21 @@ describe('ChatFooter', () => {
     );
     expect(screen.getByText(/Check your email/)).toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Email')).not.toBeInTheDocument();
+  });
+
+  it('offers another address after a link was sent', () => {
+    render(
+      <ChatFooter
+        {...baseProps}
+        windowResetsAt={Date.now() + 60000}
+        countdown="1m 0s"
+        signInLink={{ ...signInLink, sent: true }}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('chat-sign-in-another'));
+
+    expect(signInLink.useAnotherAddress).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the form beside the message when the link could not be sent', () => {

@@ -192,7 +192,7 @@ test('an address kept from an earlier visit does not look signed in', async ({ p
   await expect(page.getByTestId('user-menu-btn')).toHaveCount(0);
 });
 
-test('the chat shows the ordinary message count once the maintainer signs out', async ({
+test('the chat shows no maintainer badge and no count once the maintainer signs out', async ({
   page,
 }) => {
   await answerSignIn(page, { email: FAN });
@@ -213,7 +213,8 @@ test('the chat shows the ordinary message count once the maintainer signs out', 
   await page.getByTestId('sign-out-btn').click();
   await expect(page.getByTestId('sign-in-btn')).toBeVisible();
   await page.getByTestId('chat-trigger').press('Enter');
+  await expect(page.getByTestId('chat-drawer')).toBeVisible();
 
-  await expect(page.getByTestId('usage-display')).toContainText('2/2');
+  await expect(page.getByTestId('usage-display')).toHaveCount(0);
   await expect(page.getByTestId('maintainer-badge')).toHaveCount(0);
 });

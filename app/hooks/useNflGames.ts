@@ -37,20 +37,26 @@ interface NflSimulateState {
   isLoading: boolean;
 }
 
-let lastLoaded: Pick<NflGamesState, 'games' | 'teams'> = { games: [], teams: [] };
+let lastLoaded: Pick<NflGamesState, 'games' | 'teams'> & { season: number | null } = {
+  games: [],
+  teams: [],
+  season: null,
+};
 
 export const useNflGames = () => {
   const appDispatch = useAppDispatch();
   const season = useAppSelector((state) => state.app.season);
 
   const [state, dispatch] = useReducer(gamesReducer, {
-    ...lastLoaded,
+    games: lastLoaded.games,
+    teams: lastLoaded.teams,
     isLoading: lastLoaded.games.length === 0,
     isError: false,
   });
 
   useEffect(() => {
     let cancelled = false;
+    if (lastLoaded.season !== null) appDispatch(setSeason(lastLoaded.season));
     dispatch({ type: 'fetch' });
 
     fetch('/api/games/nfl')
@@ -62,7 +68,11 @@ export const useNflGames = () => {
         if (!cancelled) {
           const resolvedSeason = data.season as number;
           appDispatch(setSeason(resolvedSeason));
-          lastLoaded = { games: data.events ?? [], teams: data.teams ?? [] };
+          lastLoaded = {
+            games: data.events ?? [],
+            teams: data.teams ?? [],
+            season: resolvedSeason,
+          };
           dispatch({ type: 'success', ...lastLoaded, season: resolvedSeason });
         }
       })

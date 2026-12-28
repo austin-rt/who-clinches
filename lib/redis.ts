@@ -38,12 +38,14 @@ export const shortenRedisExpiry = async (key: string, ttlSeconds: number): Promi
   }
 };
 
-export const storeRedisValue = async (key: string, value: unknown): Promise<void> => {
-  if (!(await isRedisEnabled())) return;
+export const storeRedisValue = async (key: string, value: unknown): Promise<boolean> => {
+  if (!(await isRedisEnabled())) return false;
   try {
     await redis.set(key, value);
+    return true;
   } catch (error) {
     await logError(error, { action: 'redis-set', key });
+    return false;
   }
 };
 

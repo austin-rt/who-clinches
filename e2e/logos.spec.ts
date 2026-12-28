@@ -81,6 +81,7 @@ for (const viewport of [PHONES[0], DESKTOP]) {
         const simulateBtn = page.getByTestId('simulate-button');
         await expect(simulateBtn).toBeEnabled({ timeout: 15_000 });
         const logos = page.getByTestId('game-team-logo');
+        await expect(logos.first()).toBeAttached();
         const buttonTop = () =>
           simulateBtn.evaluate((button) =>
             Math.round(button.getBoundingClientRect().top + window.scrollY)

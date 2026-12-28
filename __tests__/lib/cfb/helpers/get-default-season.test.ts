@@ -16,11 +16,13 @@ jest.mock('@/lib/errorLogger', () => ({
 }));
 
 const mockStored = new Map<string, unknown>();
+const mockWrites = { fail: false };
 
 jest.mock('@/lib/redis', () => ({
   storeRedisValue: (key: string, value: unknown) => {
+    if (mockWrites.fail) return Promise.resolve(false);
     mockStored.set(key, value);
-    return Promise.resolve();
+    return Promise.resolve(true);
   },
   readRedisValue: (key: string) => Promise.resolve(mockStored.get(key) ?? null),
 }));
@@ -40,6 +42,7 @@ describe('getDefaultSeasonFromCfbd', () => {
 
   beforeEach(async () => {
     mockStored.clear();
+    mockWrites.fail = false;
     delete process.env.FIXTURE_YEAR;
     ({ getDefaultSeasonFromCfbd, mockGetCalendar } = await newServer());
   });
@@ -89,6 +92,28 @@ describe('getDefaultSeasonFromCfbd', () => {
     server.mockGetCalendar.mockRejectedValue(new Error('API Error'));
 
     expect(await server.getDefaultSeasonFromCfbd()).toBe(2026);
+  });
+
+  it('stores the season again after a write to Redis failed', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-20T12:00:00Z'));
+    mockGetCalendar.mockResolvedValue(calendarOf2026);
+    mockWrites.fail = true;
+    await getDefaultSeasonFromCfbd();
+    mockWrites.fail = false;
+
+    await getDefaultSeasonFromCfbd();
+
+    expect(mockStored.get('cfbd:cfb:default-season')).toBe(2026);
+  });
+
+  it('keeps a season it read from Redis for when Redis can no longer be read', async () => {
+    mockStored.set('cfbd:cfb:default-season', 2026);
+    mockGetCalendar.mockRejectedValue(new Error('API Error'));
+    await getDefaultSeasonFromCfbd();
+    mockStored.clear();
+
+    expect(await getDefaultSeasonFromCfbd()).toBe(2026);
   });
 
   it('fails when the request fails and no season was ever stored', async () => {

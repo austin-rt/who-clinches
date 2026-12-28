@@ -6,6 +6,7 @@ import { readRedisValue, storeRedisValue } from '../../redis';
 const LAST_SEASON_KEY = 'cfbd:cfb:default-season';
 
 let lastSeason: number | null = null;
+let storedSeason: number | null = null;
 
 export const getDefaultSeasonFromCfbd = async (): Promise<number> => {
   if (process.env.FIXTURE_YEAR) {
@@ -18,15 +19,18 @@ export const getDefaultSeasonFromCfbd = async (): Promise<number> => {
   try {
     const calendar = await getCalendar(currentYear);
     const season = calendar && calendar.length > 0 ? currentYear : currentYear - 1;
-    if (season !== lastSeason) {
-      await storeRedisValue(LAST_SEASON_KEY, season);
-      lastSeason = season;
+    lastSeason = season;
+    if (season !== storedSeason && (await storeRedisValue(LAST_SEASON_KEY, season))) {
+      storedSeason = season;
     }
     return season;
   } catch (error) {
     await logError(error, { action: 'get-default-season' });
-    const season = lastSeason ?? (await readRedisValue<number>(LAST_SEASON_KEY));
+    if (lastSeason !== null) return lastSeason;
+    const season = await readRedisValue<number>(LAST_SEASON_KEY);
     if (season === null) throw error;
+    lastSeason = season;
+    storedSeason = season;
     return season;
   }
 };

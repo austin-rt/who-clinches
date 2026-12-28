@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import { setIsMaintainer, setUsage as setReduxUsage } from '@/app/store/chatSlice';
 import { type ChatMessage } from '../ChatDrawer';
@@ -33,6 +33,14 @@ export const useChatStream = ({
 
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<string[]>([]);
+
+  useEffect(
+    () => () => {
+      pendingRef.current = [];
+      abortRef.current?.abort();
+    },
+    []
+  );
 
   const sendMessage = useCallback(
     async (text: string, opts?: { skipBubble?: boolean }) => {

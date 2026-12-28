@@ -28,10 +28,22 @@ const ProviderLimitNotice = ({ visible }: { visible: boolean }) => {
 };
 
 const SignInForm = ({ signInLink }: { signInLink: SignInLink }) => {
-  const { address, setAddress, sending, sent, error, send } = signInLink;
+  const { address, setAddress, sending, sent, error, send, useAnotherAddress } = signInLink;
 
   if (sent) {
-    return <p className="text-center text-xs text-success">Check your email for a sign-in link.</p>;
+    return (
+      <>
+        <p className="text-center text-xs text-success">Check your email for a sign-in link.</p>
+        <button
+          type="button"
+          onClick={useAnotherAddress}
+          className="text-center text-xs text-base-content underline underline-offset-2"
+          data-testid="chat-sign-in-another"
+        >
+          Use another email
+        </button>
+      </>
+    );
   }
 
   return (

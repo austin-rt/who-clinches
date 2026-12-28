@@ -105,7 +105,8 @@ const UserMenu = ({ isNonProd }: { isNonProd: boolean }) => {
 
   const handleSignOut = async () => {
     const response = await fetch('/api/chat/auth', { method: 'DELETE' }).catch(() => null);
-    if (!response?.ok) {
+    const signedOut = response?.ok || (response && (await askWhoIsSignedIn())?.email === null);
+    if (!signedOut) {
       setNotice({ text: 'Could not sign out. Try again.', isError: true });
       return;
     }
@@ -186,9 +187,19 @@ const UserMenu = ({ isNonProd }: { isNonProd: boolean }) => {
         >
           {noticeLine}
           {signInLink.sent ? (
-            <p className="text-center text-xs text-success" data-testid="sign-in-success">
-              Check your email for a sign-in link.
-            </p>
+            <>
+              <p className="text-center text-xs text-success" data-testid="sign-in-success">
+                Check your email for a sign-in link.
+              </p>
+              <button
+                type="button"
+                onClick={signInLink.useAnotherAddress}
+                className="text-center text-xs text-base-content underline underline-offset-2"
+                data-testid="sign-in-another"
+              >
+                Use another email
+              </button>
+            </>
           ) : (
             <form
               onSubmit={(e) => {

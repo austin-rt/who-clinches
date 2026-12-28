@@ -3,8 +3,10 @@ import '@testing-library/jest-dom';
 import { config } from 'dotenv';
 import { resolve } from 'path';
 
-if (!globalThis.crypto?.randomUUID) {
-  globalThis.crypto = { ...globalThis.crypto, randomUUID };
+if (!globalThis.crypto) {
+  globalThis.crypto = { randomUUID };
+} else if (!globalThis.crypto.randomUUID) {
+  Object.defineProperty(globalThis.crypto, 'randomUUID', { value: randomUUID });
 }
 
 config({ path: resolve(__dirname, '.env.local') });

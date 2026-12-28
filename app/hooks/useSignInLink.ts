@@ -37,5 +37,7 @@ export const useSignInLink = () => {
     setError(REFUSALS[response?.status ?? 0] ?? SEND_FAILED);
   };
 
-  return { address, setAddress, sending, sent, error, send };
+  const useAnotherAddress = () => dispatch(setSignInLinkSent(false));
+
+  return { address, setAddress, sending, sent, error, send, useAnotherAddress };
 };

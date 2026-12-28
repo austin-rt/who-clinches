@@ -24,6 +24,23 @@ test('chat drawer opens, sends message, streams response, and closes', async ({ 
   await expect(drawer).not.toBeVisible();
 });
 
+test('leaving the page while an answer is coming stops it', async ({ page }) => {
+  await page.route('**/api/chat', () => {});
+  await page.goto('/', { waitUntil: 'load' });
+  await page.getByTestId('conf-card-sec').click();
+  await page.waitForURL('**/cfb/sec');
+  await page.getByTestId('chat-trigger').fill('Who wins the SEC?');
+  const stopped = page.waitForEvent('requestfailed', (request) =>
+    request.url().endsWith('/api/chat')
+  );
+  await page.getByTestId('chat-trigger').press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Chat' })).toBeVisible();
+
+  await page.goBack();
+
+  await stopped;
+});
+
 test('a short message and its short answer each stay on one line', async ({ page }) => {
   await page.route('**/api/chat', (route) =>
     route.fulfill({

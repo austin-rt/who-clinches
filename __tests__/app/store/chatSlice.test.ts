@@ -26,10 +26,10 @@ describe('the chat state', () => {
     });
   });
 
-  it('has the count of a new visitor after signing out', () => {
+  it('shows no count after signing out until the server gives one', () => {
     expect(after(setEmail('fan@example.com'), usedUp, signOut())).toMatchObject({
       email: null,
-      usage: { freeRemaining: 2, creditsRemaining: 0 },
+      usage: null,
     });
   });
 

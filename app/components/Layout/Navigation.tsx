@@ -87,6 +87,12 @@ const NavMenu = ({ name, isNonProd, isActive, className, children }: NavMenuProp
     setClosed(true);
   };
 
+  const reopenOnKey = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    reopen();
+  };
+
   return (
     <div
       className={cn(
@@ -102,6 +108,8 @@ const NavMenu = ({ name, isNonProd, isActive, className, children }: NavMenuProp
         data-testid={`nav-${name}`}
         tabIndex={0}
         onFocus={reopen}
+        onClick={reopen}
+        onKeyDown={reopenOnKey}
         className={cn(
           'btn btn-ghost btn-sm font-semibold uppercase',
           isNonProd ? 'text-white hover:bg-white/20' : 'text-base-content',
