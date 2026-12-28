@@ -154,6 +154,7 @@ describe('pickLeague', () => {
     ['no NFL team for a city it is played in', 'Who won in New York?', 'NFL', [], []],
     ['nobody to ask about for a city with one NFL team', 'What if Dallas loses?', 'NFL', [], []],
     ['nobody to ask about for both teams of a city', 'Which LA team is better?', 'NFL', [], []],
+    ['nobody to ask about for the best of a city', 'Who is the best LA team?', 'NFL', [], []],
     ['nobody to ask about for any team of a city', 'Is any New York team in?', 'NFL', [], []],
     ['nobody to ask about for a team of a city', 'Is a New York team in?', 'NFL', [], []],
     ['nobody to ask about for the teams of a city', 'Are the New York teams in?', 'NFL', [], []],
@@ -199,6 +200,8 @@ describe('pickLeague', () => {
   it.each([
     ['going to', 'Who is going to Dallas?'],
     ['trip to', 'Who earns a trip to Dallas?'],
+    ['path to', 'Who has the easiest path to Dallas?'],
+    ['headed for', 'Who is headed for Dallas?'],
     ['makes', 'Who makes Dallas?'],
     ['at, with no other team', 'Who won at Dallas?'],
   ])('reads a city as a place after "%s"', (_name, message) => {
@@ -231,6 +234,7 @@ describe('pickLeague', () => {
     'Has anyone clinched their division?',
     'Which teams are in if they win out?',
     'Which teams are eliminated if they lose?',
+    'Which teams need help if they win out?',
   ])('leaves earlier questions out for "%s"', (message) => {
     expect(pick(message, 'sec', ['How is Michigan?'])).toEqual(['sec', false]);
   });
@@ -243,6 +247,8 @@ describe('pickLeague', () => {
     'Which other teams get in if they lose?',
     'Which teams need to lose if they win?',
     'Which teams have to lose if they win?',
+    'Which teams must lose if they win?',
+    'Which teams could they face if they win?',
     'Which teams can pass them if they lose?',
   ])('reads "%s" as being about the team before', (message) => {
     expect(pick(message, 'sec', ['How is Michigan?'])).toEqual(['b1g', false]);

@@ -165,6 +165,7 @@ export const formatNflContext = (games: NflGame[], season: number): string => {
   const projected = runNflSimulation(games, season).bracket;
   const brokenTies = tieLogs.filter(({ steps }) => steps.some((step) => step.tieBroken));
   const live = games.filter((g) => g.state === 'in');
+  const isOver = played.length === games.length;
   const left = games.filter((g) => !g.completed && g.state !== 'in');
   const next = left.filter((g) => g.week === left[0].week || g.week === (left[0].week ?? 0) + 1);
 
@@ -197,10 +198,10 @@ export const formatNflContext = (games: NflGame[], season: number): string => {
       : '',
     left.length > 0
       ? `Next games:\n${formatWeeks(next, (g) => `${g.away.abbrev} at ${g.home.abbrev}`)}`
-      : 'Every regular season game has been played.',
-    left.length > 0
-      ? `Projected final seeds if the favorite wins every game left${live.length > 0 ? ' and the team ahead now wins each game being played' : ''}. A projection, not a result:\n${formatForecast('AFC', projected.afc)}\n${formatForecast('NFC', projected.nfc)}`
       : '',
+    isOver
+      ? 'Every regular season game has been played.'
+      : `Projected final seeds if the favorite wins every game left${live.length > 0 ? ', and the team ahead now wins each game being played, or the favorite when it is level' : ''}. A projection, not a result:\n${formatForecast('AFC', projected.afc)}\n${formatForecast('NFC', projected.nfc)}`,
   ]
     .filter(Boolean)
     .join('\n\n');

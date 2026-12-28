@@ -96,7 +96,7 @@ describe('formatNflContext', () => {
 
   it('counts the leader of a game being played as its winner in the projection, and says so', () => {
     expect(text).toContain(
-      'if the favorite wins every game left and the team ahead now wins each game being played.'
+      'if the favorite wins every game left, and the team ahead now wins each game being played, or the favorite when it is level.'
     );
   });
 
@@ -142,6 +142,15 @@ describe('formatNflContext', () => {
     expect([unplayed.includes('so nobody leads'), unplayed.includes('Division standings')]).toEqual(
       [true, false]
     );
+  });
+
+  it('still projects the seeds while the last game is being played', () => {
+    const last = formatNflContext(NFL_SEASON.slice(0, 5), 2026);
+    expect([
+      last.includes('Every regular season game has been played.'),
+      last.includes('Projected final seeds'),
+      last.includes('Next games:'),
+    ]).toEqual([false, true, false]);
   });
 
   it('gives no next games or projection once the season is played out', () => {

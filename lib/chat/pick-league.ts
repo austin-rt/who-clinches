@@ -20,7 +20,7 @@ export interface LeagueChoice {
 }
 
 export const ASKS_WHICH_TEAMS_CAN =
-  /(?<!\bother )\bteams\b(?!.*\b(need|have to|them)\b).*\bif they (win|beat|lose)\b/i;
+  /(?<!\bother )\bteams\b(?!.*\bthem\b|.*\b(need to|have to|must|they)\b.*\bif they\b).*\bif they (win|beat|lose)\b/i;
 const REFERS_BACK = /\b(they|them|their|theirs|that team|this team)\b/i;
 const NAMES_ITS_OWN_TEAMS =
   /\b(who|nobody|no one|(any|every)(one|body)|teams|(each|every|any|which|what) team)\b.*\b(they|their|theirs)\b/i;
@@ -67,9 +67,10 @@ const NFL_ABBREVIATIONS = toWords(
   'g'
 );
 const GOES_TO =
-  /\b(go|goes|going|went|gone|travel\w*|head(s|ed|ing)?|trips?|fly|flies|flying|flew|move[sd]?|moving|comes?|coming|came|gets?|getting|got|make it|makes it|made it|making it|way|tickets?|back|returns?|returning) to $/i;
+  /\b(go|goes|going|went|gone|travel\w*|head(s|ed|ing)?|trips?|fly|flies|flying|flew|move[sd]?|moving|comes?|coming|came|gets?|getting|got|make it|makes it|made it|making it|way|path|road|route|tickets?|back|returns?|returning) to $/i;
+const HEADS_FOR = /\b(head(s|ed|ing)?|bound|leaves?|leaving) for $/i;
 const MAKES_IT_TO = /(?<!\bwhat )\b(makes?|made|reach(es|ed)?) $/i;
-const PLACE_WORDS = [/\bin $/i, GOES_TO, MAKES_IT_TO];
+const PLACE_WORDS = [/\bin $/i, GOES_TO, HEADS_FOR, MAKES_IT_TO];
 
 const isPlaceAfter = (before: string, placeWords = PLACE_WORDS): boolean =>
   placeWords.some((words) => words.test(before));
@@ -97,7 +98,11 @@ const findSharedCities = (message: string, nflNames: ReturnType<typeof findNflNa
     const teams = findTeamsInCity(name);
     const isSettled = teams.some((t) => toWords([t.name], 'i').test(message));
     const meansEach = toWords(
-      [`(both|either|which|any|the two) ${name}`, `an? ${name} team`, `${name} teams`],
+      [
+        `(both|either|which|any|best|better|worst|worse|the two) ${name}`,
+        `an? ${name} team`,
+        `${name} teams`,
+      ],
       'i'
     );
     const isClear = isPlace || isSettled || meansEach.test(message);

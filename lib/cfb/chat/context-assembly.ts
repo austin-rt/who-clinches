@@ -215,7 +215,11 @@ const formatTitleRace = ({ games, teams, standings, championship }: ConferenceDa
   );
   if (confGames.every((g) => g.completed)) {
     const others = standings.map((s) => s.teamId).filter((id) => !championship.includes(id));
-    return `The championship game is set, so these are eliminated from the conference title race: ${list(others)}. No conference game is left, so nobody has an easy or a hard schedule remaining.`;
+    const isDecided = games.some((g) => g.completed && g.conferenceGame && isChampionship(g));
+    const race = isDecided
+      ? `has been played, so the title race is over. ${list(championship)} made that game, and`
+      : 'is set, so';
+    return `The championship game ${race} these are eliminated from the conference title race: ${list(others)}. No conference game is left, so nobody has an easy or a hard schedule remaining.`;
   }
   const out = getOutOfTitleRace(standings, confGames).map((s) => s.teamId);
   const schedules = formatSchedulesLeft(

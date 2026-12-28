@@ -133,7 +133,10 @@ describe('createTeamMatcher', () => {
     ['two letters wrong in a school', 'What if Oklohama loses?', 'What if Oklahoma loses?'],
     ['the longer of two schools it is close to', 'Can Texs A&M win?', 'Can Texas A&M win?'],
     ['two misspelled teams', 'Tenesee or ohoi state?', 'Tennessee or Ohio State?'],
-    ['a name of several words', 'Can ohio stat win?', 'Can Ohio State win?'],
+    ['a name of several words', 'Can ohio stae win?', 'Can Ohio State win?'],
+    ['"St" after a name', 'Can ohio st. win?', 'Can ohio State win?'],
+    ['initials with full stops', 'Did N.C. State win?', 'Did NC State win?'],
+    ['the long name of NC State', 'Did North Carolina State win?', 'Did NC State win?'],
     ['a misspelled nickname', 'Did the Volunters win?', 'Did the Volunteers win?'],
   ])('corrects %s', (_name, question, corrected) => {
     expect(matcher.correctNames(question)).toBe(corrected);
@@ -144,6 +147,7 @@ describe('createTeamMatcher', () => {
     ['a school two letters off in more words', 'Can okla hom win?'],
     ['words two letters off a school of two', 'Do they make or miss the playoffs?'],
     ['a school of seven letters with two wrong', 'What if Alibema loses?'],
+    ['a school with a word close to "State"', 'What are the Ohio stats?'],
     ['a short name', 'What if Texs loses?'],
     ['a name that starts with another letter', 'Did the Tuckeyes win?'],
     ['a plain question', 'Who has the hardest path to the title?'],

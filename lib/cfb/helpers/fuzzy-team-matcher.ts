@@ -22,7 +22,16 @@ const toNamePattern = (name: string, isSchool: boolean): RegExp => {
 
 const MISSPELLED_NAME_LENGTH = 6;
 const LONG_NAME_LENGTH = 8;
-const WORDS_CLOSE_TO_A_NAME = ['sooner', 'tiers', 'pursue', 'standard', 'stafford'];
+const WORDS_CLOSE_TO_A_NAME = [
+  ...['sooner', 'tiers', 'pursue', 'standard', 'stafford'],
+  ...['stat', 'stats', 'slate', 'stage', 'stake'],
+];
+
+const spellOut = (text: string): string =>
+  text
+    .replace(/\b([a-z]|st)\./gi, '$1')
+    .replace(/(?<=\w )st\b/gi, 'State')
+    .replace(/\bnorth carolina state\b/gi, 'NC State');
 
 const countEdits = (a: string, b: string): number => {
   const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
@@ -45,7 +54,7 @@ const isMisspelling = (words: string, name: string, isSchool: boolean): boolean 
   const isOneWord = !`${words}${name}`.includes(' ');
   const canHaveTwoEdits = isSchool && isOneWord && name.length >= LONG_NAME_LENGTH;
   return (
-    !WORDS_CLOSE_TO_A_NAME.includes(words) &&
+    !words.split(' ').some((word) => WORDS_CLOSE_TO_A_NAME.includes(word)) &&
     name.length >= MISSPELLED_NAME_LENGTH &&
     words[0] === name[0] &&
     countEdits(words, name) <= (canHaveTwoEdits ? 2 : 1)
@@ -98,7 +107,7 @@ export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
       });
       if (!misspelled) return text;
       return text.slice(0, misspelled.start) + name + text.slice(misspelled.end);
-    }, query);
+    }, spellOut(query));
 
   const findCandidates = (query: string): TeamIndexEntry[] => {
     const [longest, ...others] = findNamedTeams(query);

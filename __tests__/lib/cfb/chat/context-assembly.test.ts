@@ -148,6 +148,13 @@ describe('formatConferenceContext', () => {
     expect(await describeSeason([...PLAYED, title])).toContain('The championship game is set, so');
   });
 
+  it('says the title race is over once the championship game is played', async () => {
+    const title = makeGame(15, [GEORGIA, 28], [ALABAMA, 7], { notes: 'SEC Championship' });
+    expect(await describeSeason([...PLAYED, title])).toContain(
+      'The championship game has been played, so the title race is over. Alabama, Georgia made that game, and these are eliminated from the conference title race: Auburn.'
+    );
+  });
+
   it('says nothing of the title race before the first conference game', async () => {
     const unplayed = makeGame(5, [ALABAMA, null], [AUBURN, null]);
     expect(await describeSeason([PLAYED[3], unplayed])).not.toContain('title race');
