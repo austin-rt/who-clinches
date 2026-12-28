@@ -3,6 +3,7 @@ import { tryLoadConferenceData, resolveTeamConference } from './context-assembly
 import { identifyTeam } from './identify-team';
 import type { CFBConferenceAbbreviation } from '@/lib/cfb/constants';
 import type { GameLean } from '@/lib/types';
+import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
 
 interface OverrideInput {
   home_team: string;
@@ -113,15 +114,10 @@ export const resolveOverrides = async (
       continue;
     }
 
-    const isHomeWinner = winnerId === game.home.teamId;
+    const { homeScore, awayScore } = calculateDefaultScores(game, winnerId);
 
     if (!resolved.has(conf)) resolved.set(conf, []);
-    resolved.get(conf)!.push({
-      gameId: game._id,
-      winnerTeamId: winnerId,
-      homeScore: isHomeWinner ? 1 : 0,
-      awayScore: isHomeWinner ? 0 : 1,
-    });
+    resolved.get(conf)!.push({ gameId: game._id, winnerTeamId: winnerId, homeScore, awayScore });
   }
 
   return { resolved, unresolvable };

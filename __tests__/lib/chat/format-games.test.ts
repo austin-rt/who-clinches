@@ -1,10 +1,12 @@
 import {
   formatGamesLeft,
   formatLastGame,
+  formatLatestGames,
   formatLiveGame,
   formatResult,
   formatResults,
   formatSchedulesLeft,
+  formatToday,
 } from '@/lib/chat/format-games';
 import type { Game, GameTeam } from '@/lib/types';
 import { createNflGame } from '../nfl/test-helpers';
@@ -143,5 +145,31 @@ describe('the schedules left', () => {
 
   it('name nobody once every game is played', () => {
     expect(formatSchedulesLeft([homeLoss, tie], teams)).toBeNull();
+  });
+});
+
+describe('the latest day of games', () => {
+  const sundayNight = makeGame(['g', 30], ['a', 24], { date: '2026-12-28T01:20:00Z' });
+  const sundayAfternoon = makeGame(['o', 34], ['a', 0], { date: '2026-12-27T18:00:00Z' });
+  const saturday = makeGame(['o', 16], ['g', 10], { date: '2026-12-26T21:30:00Z' });
+  const mondayNight = makeGame(['g', null], ['o', null], {
+    date: '2026-12-29T01:15:00Z',
+    completed: false,
+  });
+
+  it('lists the games of the last Eastern day with a finished game, latest kickoff first', () => {
+    expect(formatLatestGames([saturday, sundayAfternoon, sundayNight, mondayNight], getName)).toBe(
+      'The latest day of games, Sunday, December 27, latest kickoff first:\n' +
+        'Georgia beat Alabama 30-24 (kicked off 8:20 PM Eastern)\n' +
+        'Oklahoma beat Alabama 34-0 (kicked off 1:00 PM Eastern)'
+    );
+  });
+
+  it('is left out before any game is played', () => {
+    expect(formatLatestGames([mondayNight], getName)).toBe('');
+  });
+
+  it('reads today in Eastern time', () => {
+    expect(formatToday(new Date('2026-12-28T01:20:00Z'))).toBe('Sunday, December 27, 2026');
   });
 });

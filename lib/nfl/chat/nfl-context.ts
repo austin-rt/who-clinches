@@ -3,6 +3,7 @@ import { getAllSeasonGames } from '@/lib/nfl/espn-cached';
 import {
   formatGamesLeft,
   formatLastGame,
+  formatLatestGames,
   formatLiveGame,
   formatResults,
   formatSchedulesLeft,
@@ -13,6 +14,7 @@ import { getDefaultNflSeason } from '@/lib/nfl/helpers/get-default-season-nfl';
 import { reshapeEspnGames } from '@/lib/nfl/reshape-espn';
 import { runNflSimulation } from '@/lib/nfl/runNflSimulation';
 import { formatRecord } from '@/lib/nfl/tiebreaker-rules/helpers';
+import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
 import type { GameTeam, NflGame, NflStandingEntry, NflTieLog } from '@/lib/nfl/types';
 
 export const formatProjection = (entries: NflStandingEntry[]): string =>
@@ -158,6 +160,19 @@ const formatSchedules = (games: NflGame[], seeds: NflStandingEntry[]): string =>
     .join('\n');
 };
 
+const findInByWinningOut = (games: NflGame[], season: number): string[] =>
+  NFL_TEAMS.filter((team) => {
+    const left = games.filter(
+      (g) => !g.completed && [g.home.teamId, g.away.teamId].includes(team.espnId)
+    );
+    if (left.length === 0) return false;
+    const overrides = Object.fromEntries(
+      left.map((g) => [g.id, calculateDefaultScores(g, team.espnId)])
+    );
+    const { bracket } = runNflSimulation(games, season, overrides);
+    return [...bracket.afc, ...bracket.nfc].some((e) => e.teamId === team.espnId);
+  }).map((team) => team.displayName);
+
 export const formatNflContext = (games: NflGame[], season: number): string => {
   const played = games.filter((g) => g.completed);
   const { bracket, divisionStandings, tieLogs } = runNflSimulation(played, season);
@@ -199,6 +214,10 @@ export const formatNflContext = (games: NflGame[], season: number): string => {
     left.length > 0
       ? `Next games:\n${formatWeeks(next, (g) => `${g.away.abbrev} at ${g.home.abbrev}`)}`
       : '',
+    formatLatestGames(games, getSideName),
+    isOver
+      ? ''
+      : `In the playoffs if they win every game left, with the favorites winning the others: ${findInByWinningOut(games, season).join(', ') || 'nobody'}.`,
     isOver
       ? 'Every regular season game has been played.'
       : `Projected final seeds if the favorite wins every game left${live.length > 0 ? ', and the team ahead now wins each game being played, or the favorite when it is level' : ''}. A projection, not a result:\n${formatForecast('AFC', projected.afc)}\n${formatForecast('NFC', projected.nfc)}`,

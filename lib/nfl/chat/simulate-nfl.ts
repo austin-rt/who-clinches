@@ -3,6 +3,7 @@ import { formatProjection } from '@/lib/nfl/chat/nfl-context';
 import { runNflSimulation, type NflOverride } from '@/lib/nfl/runNflSimulation';
 import { formatRecord } from '@/lib/nfl/tiebreaker-rules/helpers';
 import type { NflGame, NflSimulateResponse } from '@/lib/nfl/types';
+import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
 
 export interface NflScenario {
   scenario?: string;
@@ -26,26 +27,27 @@ const identifyTeam = (query = ''): NflTeamMeta | string => {
 const hasTeam = (game: NflGame, team: NflTeamMeta): boolean =>
   [game.home.teamId, game.away.teamId].includes(team.espnId);
 
-const pickHomeWin = (homeWins: boolean): NflOverride =>
-  homeWins ? { homeScore: 1, awayScore: 0 } : { homeScore: 0, awayScore: 1 };
-
 const WHOLE_SEASON: Record<string, { label: string; pick: (game: NflGame) => NflOverride | null }> =
   {
     home_wins: {
       label: 'the home team wins every game of the season, the games already played included',
-      pick: () => pickHomeWin(true),
+      pick: (game) => calculateDefaultScores(game, game.home.teamId),
     },
     away_wins: {
       label: 'the away team wins every game of the season, the games already played included',
-      pick: () => pickHomeWin(false),
+      pick: (game) => calculateDefaultScores(game, game.away.teamId),
     },
     favorites_win: { label: 'the favorites win every game left', pick: () => null },
     flip_results: {
       label: 'every result so far is flipped and the favorites win the games left',
-      pick: ({ completed, home, away }) =>
-        completed && home.score !== away.score
-          ? pickHomeWin((home.score ?? 0) < (away.score ?? 0))
-          : null,
+      pick: (game) => {
+        const { completed, home, away } = game;
+        if (!completed || home.score === away.score) return null;
+        return calculateDefaultScores(
+          game,
+          (home.score ?? 0) < (away.score ?? 0) ? home.teamId : away.teamId
+        );
+      },
     },
   };
 
@@ -66,8 +68,11 @@ export const simulateNflScenario = (
     if (typeof team === 'string') return `${team} Nothing was simulated.`;
     subjects.add(team);
     for (const game of games.filter((g) => !g.completed && hasTeam(g, team))) {
-      const isHome = game.home.teamId === team.espnId;
-      overrides[game.id] = pickHomeWin(isHome === (scenario === 'team_wins_out'));
+      const opponent = game.home.teamId === team.espnId ? game.away : game.home;
+      overrides[game.id] = calculateDefaultScores(
+        game,
+        scenario === 'team_wins_out' ? team.espnId : opponent.teamId
+      );
     }
     if (Object.keys(overrides).length === 0) problems.push(`The ${team.name} have no games left.`);
   }
@@ -97,7 +102,7 @@ export const simulateNflScenario = (
       problems.push(`The ${home.name} and the ${away.name} do not play each other this season.`);
       continue;
     }
-    overrides[game.id] = pickHomeWin(game.home.teamId === winner.espnId);
+    overrides[game.id] = calculateDefaultScores(game, winner.espnId);
     subjects.add(home).add(away);
   }
 

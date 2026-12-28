@@ -53,6 +53,27 @@ describe('formatNflContext', () => {
     it('are all the teams without a seed once every game is played', () => {
       expect(readAfc(wins(WINNERS))).toHaveLength(9);
     });
+
+    describe('the teams in by winning out', () => {
+      const readWinningOut = (games: NflGame[]) =>
+        formatNflContext(games, 2026)
+          .match(/win every game left, with the favorites winning the others: (.*)\./)?.[1]
+          .split(', ') ?? [];
+
+      it('include a team that takes the last wild card only by winning out', () => {
+        const miamiSplit = [beat('MIA', 'SF', 1), beat('SEA', 'MIA', 2)];
+        expect(readWinningOut([...wins(WINNERS.slice(0, 5)), ...miamiSplit, jetsLeft])).toEqual([
+          'Green Bay Packers',
+          'New York Jets',
+        ]);
+      });
+
+      it('leave out a team that falls short of every seed even by winning out', () => {
+        expect(readWinningOut([...wins(WINNERS), beat('SF', 'NYJ', 1), jetsLeft])).toEqual([
+          'Green Bay Packers',
+        ]);
+      });
+    });
   });
 
   describe('the schedules left', () => {

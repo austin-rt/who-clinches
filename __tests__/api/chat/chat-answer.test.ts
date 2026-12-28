@@ -3,6 +3,7 @@ import { POST } from '@/app/api/chat/route';
 import { tryLoadConferenceData } from '@/lib/cfb/chat/context-assembly';
 import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
 import { getTeamMatcher } from '@/lib/cfb/helpers/team-index';
+import { runConferenceSimulation } from '@/lib/cfb/runConferenceSimulation';
 import { askFreeModel, ModelsRestingError, type ModelAnswer } from '@/lib/chat/free-models';
 import { refundUsage } from '@/lib/chat/usage';
 import { logError } from '@/lib/errorLogger';
@@ -255,6 +256,41 @@ describe('POST /api/chat', () => {
     await ask('What if Alabama wins out?', 'sec');
 
     expect(mockAsk.mock.calls[1][0].at(-1)?.content).toContain(expected);
+  });
+
+  it.each([
+    ['home_wins', { homeScore: 29, awayScore: 28 }],
+    ['flip_results', { homeScore: 29, awayScore: 28 }],
+    ['away_wins', { homeScore: 7, awayScore: 28 }],
+  ])('scores the games of %s the way the page does', async (scenario, score) => {
+    loadGame({
+      completed: true,
+      home: { teamId: 'a', score: 7 },
+      away: { teamId: 'g', score: 28 },
+    });
+    mockAsk.mockResolvedValueOnce(callTool('simulate_scenario', `{"scenario":"${scenario}"}`));
+
+    await ask('What if every home team wins?', 'sec');
+
+    expect(jest.mocked(runConferenceSimulation).mock.calls[0][0].overrides).toEqual({ g1: score });
+  });
+
+  it('scores a game left for a team that wins out the way the page does', async () => {
+    loadGame({
+      completed: false,
+      home: { teamId: '1' },
+      away: { teamId: '7' },
+      predictedScore: { home: 20, away: 24 },
+    });
+    mockAsk.mockResolvedValueOnce(
+      callTool('simulate_scenario', '{"scenario":"team_wins_out","team":"Alabama"}')
+    );
+
+    await ask('What if Alabama wins out?', 'sec');
+
+    expect(jest.mocked(runConferenceSimulation).mock.calls[0][0].overrides).toEqual({
+      g1: { homeScore: 25, awayScore: 24 },
+    });
   });
 
   it('gives the model the standings of the league it asks for', async () => {

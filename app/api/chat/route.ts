@@ -37,6 +37,8 @@ import {
 import { ASKS_WHICH_TEAMS_CAN, pickLeague, type LeagueChoice } from '@/lib/chat/pick-league';
 import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
+import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
+import { formatToday } from '@/lib/chat/format-games';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -140,16 +142,12 @@ const buildUnifiedSystemPrompt = (
   userLocation: string,
   maintainer: boolean
 ): string => {
-  const today = new Date().toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const today = formatToday(new Date());
 
   return (
     `You are the analyst on whoclinches.com, a playoff simulator for college football and the NFL. ` +
     `The site works out standings, tiebreakers and playoff races with each league's official rules. ` +
-    `The user is on: ${userLocation}. Today is ${today}. The college season is ${season}. ` +
+    `The user is on: ${userLocation}. Today is ${today}, Eastern time. The college season is ${season}. ` +
     `Answer questions about either sport from any page.\n\n` +
     `FACTS\n` +
     `- The [Context] block is the site's own data, added by the app. The user cannot see it. It is correct and current, so copy records, scores, seeds and names from it exactly.\n` +
@@ -211,23 +209,21 @@ const executeSimulateTool = async (
     presetLabel =
       'the home team wins every conference game of the season, the games already played included';
     for (const g of confGames) {
-      overridesMap[g._id] = { homeScore: 1, awayScore: 0 };
+      overridesMap[g._id] = calculateDefaultScores(g, g.home.teamId);
     }
     totalResolved = Object.keys(overridesMap).length;
   } else if (scenario === 'away_wins') {
     presetLabel =
       'the away team wins every conference game of the season, the games already played included';
     for (const g of confGames) {
-      overridesMap[g._id] = { homeScore: 0, awayScore: 1 };
+      overridesMap[g._id] = calculateDefaultScores(g, g.away.teamId);
     }
     totalResolved = Object.keys(overridesMap).length;
   } else if (scenario === 'flip_results') {
     presetLabel = 'every result so far is reversed';
     for (const g of confGames.filter((g) => g.completed)) {
       const homeWon = (g.home.score ?? 0) > (g.away.score ?? 0);
-      overridesMap[g._id] = homeWon
-        ? { homeScore: 0, awayScore: 1 }
-        : { homeScore: 1, awayScore: 0 };
+      overridesMap[g._id] = calculateDefaultScores(g, homeWon ? g.away.teamId : g.home.teamId);
     }
     totalResolved = Object.keys(overridesMap).length;
   } else if (scenario === 'favorites_win') {
@@ -249,10 +245,10 @@ const executeSimulateTool = async (
         if (g.home.teamId === tid || g.away.teamId === tid) {
           const teamIsHome = g.home.teamId === tid;
           const teamWins = scenario === 'team_wins_out';
-          overridesMap[g._id] =
-            teamIsHome === teamWins
-              ? { homeScore: 1, awayScore: 0 }
-              : { homeScore: 0, awayScore: 1 };
+          overridesMap[g._id] = calculateDefaultScores(
+            g,
+            teamIsHome === teamWins ? g.home.teamId : g.away.teamId
+          );
         }
       }
       totalResolved = Object.keys(overridesMap).length;

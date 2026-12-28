@@ -11,6 +11,7 @@ import {
 import {
   formatGamesLeft,
   formatLastGame,
+  formatLatestGames,
   formatLiveGame,
   formatResult,
   formatResults,
@@ -231,7 +232,7 @@ const formatTitleRace = (data: ConferenceData): string => {
     const finalists = title ? [title.home.teamId, title.away.teamId] : championship;
     const others = standings.map((s) => s.teamId).filter((id) => !finalists.includes(id));
     const race = title?.completed
-      ? `has been played, so the title race is over. ${list(finalists)} made that game, and`
+      ? `has been played, so the title race is over: ${formatResult(title, (side) => getName(names, side))}. ${list(finalists)} made that game, and`
       : 'is set, so';
     const schedule = isPlayedOut
       ? ' No conference game is left, so nobody has an easy or a hard schedule remaining.'
@@ -309,6 +310,7 @@ const formatGames = (data: ConferenceData): string => {
     live.length > 0
       ? `Being played now, not final:\n${live.map((g) => formatLiveGame(g, getSideName)).join('\n')}`
       : '',
+    formatLatestGames(regular, getSideName),
     next.length > 0
       ? `Next games:\n${formatWeeks(next, formatFixture)}`
       : 'Every regular season game has been played.',

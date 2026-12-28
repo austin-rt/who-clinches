@@ -172,7 +172,7 @@ describe('formatConferenceContext', () => {
       const text = await describeSeason([...PLAYED, title]);
       expect([
         text.includes(
-          'The championship game has been played, so the title race is over. Alabama, Auburn made that game, and these are eliminated from the conference title race: Georgia. No conference game is left'
+          'The championship game has been played, so the title race is over: Auburn beat Alabama 28-7. Alabama, Auburn made that game, and these are eliminated from the conference title race: Georgia. No conference game is left'
         ),
         text.includes('The tiebreakers sen'),
       ]).toEqual([true, false]);
@@ -190,7 +190,7 @@ describe('formatConferenceContext', () => {
         startDate: '2999-12-12T20:00:00Z',
       });
       expect(await describeSeason([...PLAYED, title, later])).toMatch(
-        /the title race is over\. Alabama, Auburn made that game, and these are eliminated from the conference title race: Georgia\.\n/
+        /the title race is over: Auburn beat Alabama 28-7\. Alabama, Auburn made that game, and these are eliminated from the conference title race: Georgia\.\n/
       );
     });
   });

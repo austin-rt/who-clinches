@@ -77,4 +77,23 @@ describe('resolveOverrides', () => {
 
     expect(unresolvable.map((u) => u.reason)).toEqual(['The SEC games could not be loaded']);
   });
+
+  it('scores a played game for the new winner the way the page does', async () => {
+    jest.mocked(tryLoadConferenceData).mockResolvedValueOnce({
+      games: [
+        {
+          _id: 'georgia',
+          completed: true,
+          home: { teamId: '5', score: 21 },
+          away: { teamId: '1', score: 24 },
+        },
+      ],
+    } as unknown as Awaited<ReturnType<typeof tryLoadConferenceData>>);
+
+    const { resolved } = await resolve('Georgia', 'Alabama', 'Georgia');
+
+    expect(resolved.get('sec')).toEqual([
+      expect.objectContaining({ homeScore: 25, awayScore: 24 }),
+    ]);
+  });
 });

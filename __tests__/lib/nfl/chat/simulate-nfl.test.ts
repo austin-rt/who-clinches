@@ -1,5 +1,13 @@
 import { simulateNflScenario, type NflScenario } from '@/lib/nfl/chat/simulate-nfl';
+import { runNflSimulation } from '@/lib/nfl/runNflSimulation';
 import { makeNflGame, NFL_SEASON } from './nfl-games';
+
+jest.mock('@/lib/nfl/runNflSimulation', () => {
+  const actual = jest.requireActual<typeof import('@/lib/nfl/runNflSimulation')>(
+    '@/lib/nfl/runNflSimulation'
+  );
+  return { ...actual, runNflSimulation: jest.fn(actual.runNflSimulation) };
+});
 
 const simulate = (scenario: NflScenario) => simulateNflScenario(scenario, NFL_SEASON, 2026);
 const pick = (winner: string, week?: number, home_team = 'Patriots', away_team = 'Bills') =>
@@ -30,6 +38,32 @@ describe('simulateNflScenario', () => {
 
   it('takes the game of the week it is given, played or not', () => {
     expect(pick('Patriots', 2)).toContain('the New England Patriots finish 2-1, ');
+  });
+
+  it.each([
+    [
+      'a picked winner',
+      {
+        scenario: 'custom',
+        overrides: [{ home_team: 'Patriots', away_team: 'Bills', winner: 'Patriots', week: 2 }],
+      },
+      1,
+      { homeScore: 25, awayScore: 24 },
+    ],
+    ['every home team winning', { scenario: 'home_wins' }, 1, { homeScore: 25, awayScore: 24 }],
+    ['every away team winning', { scenario: 'away_wins' }, 0, { homeScore: 30, awayScore: 31 }],
+    ['every result flipped', { scenario: 'flip_results' }, 1, { homeScore: 25, awayScore: 24 }],
+    [
+      'a team that wins out',
+      { scenario: 'team_wins_out', team: 'Patriots' },
+      5,
+      { homeScore: 24, awayScore: 25 },
+    ],
+  ])('scores %s the way the page does', (_name, scenario, game, score) => {
+    simulate(scenario);
+
+    const [, , overrides] = jest.mocked(runNflSimulation).mock.calls.at(-1)!;
+    expect(overrides?.[NFL_SEASON[game].id]).toEqual(score);
   });
 
   it.each([

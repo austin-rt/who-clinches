@@ -114,6 +114,44 @@ export const formatSchedulesLeft = (
   };
 };
 
+const SITE_TIME_ZONE = 'America/New_York';
+
+const getGameDay = (game: Game): string =>
+  new Date(game.date).toLocaleDateString('en-US', {
+    timeZone: SITE_TIME_ZONE,
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+
+const getKickoffTime = (game: Game): string =>
+  new Date(game.date).toLocaleTimeString('en-US', {
+    timeZone: SITE_TIME_ZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+export const formatLatestGames = (games: Game[], getName: GetName): string => {
+  const played = games
+    .filter((g) => g.completed)
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+  if (played.length === 0) return '';
+  const day = getGameDay(played[0]);
+  const lines = played
+    .filter((g) => getGameDay(g) === day)
+    .map((g) => `${formatResult(g, getName)} (kicked off ${getKickoffTime(g)} Eastern)`);
+  return `The latest day of games, ${day}, latest kickoff first:\n${lines.join('\n')}`;
+};
+
+export const formatToday = (now: Date): string =>
+  now.toLocaleDateString('en-US', {
+    timeZone: SITE_TIME_ZONE,
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
 export const formatResult = (game: Game, getName: GetName): string => {
   const [winner, loser] =
     (game.home.score ?? 0) >= (game.away.score ?? 0)
