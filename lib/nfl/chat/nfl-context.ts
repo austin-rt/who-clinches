@@ -147,28 +147,32 @@ const getConferenceDivisions = (
     .filter(([division]) => division.startsWith(conference))
     .map(([, entries]) => entries);
 
-const formatInByWinningOut = (
-  conference: 'AFC' | 'NFC',
-  divisionStandings: Record<string, NflStandingEntry[]>,
-  games: NflGame[]
-): string => {
-  const sure = getInByWinningOut(getConferenceDivisions(conference, divisionStandings), games);
-  return `${conference}: ${sure.map((e) => e.displayName).join(', ') || 'nobody yet'}`;
-};
-
-const formatEliminated = (
+const getOut = (
   conference: 'AFC' | 'NFC',
   seeds: NflStandingEntry[],
   divisionStandings: Record<string, NflStandingEntry[]>,
   games: NflGame[]
-): string => {
+): NflStandingEntry[] => {
   const divisions = getConferenceDivisions(conference, divisionStandings);
-  const isOver = games.every((g) => g.completed);
   const seeded = seeds.map((e) => e.teamId);
-  const out = isOver
+  return games.every((g) => g.completed)
     ? divisions.flat().filter((e) => !seeded.includes(e.teamId))
     : getEliminated(divisions, games);
-  return `${conference}: ${out.map((e) => e.displayName).join(', ') || 'nobody yet'}`;
+};
+
+const formatTeams = (conference: 'AFC' | 'NFC', teams: NflStandingEntry[]): string =>
+  `${conference}: ${teams.map((e) => e.displayName).join(', ') || 'nobody yet'}`;
+
+const describePlayoffChance = (
+  teamId: string,
+  out: NflStandingEntry[],
+  sure: NflStandingEntry[],
+  isOver: boolean
+): string => {
+  const isOut = out.some((e) => e.teamId === teamId);
+  if (isOver) return isOut ? 'Missed the playoffs.' : 'Made the playoffs.';
+  if (isOut) return 'Eliminated from the playoffs for certain.';
+  return `Not eliminated from the playoffs.${sure.some((e) => e.teamId === teamId) ? ' In for certain if they win every game they have left.' : ''}`;
 };
 
 const formatSchedules = (games: NflGame[], seeds: NflStandingEntry[]): string => {
@@ -192,7 +196,8 @@ const formatSchedules = (games: NflGame[], seeds: NflStandingEntry[]): string =>
 const formatAskedTeams = (
   question: string,
   games: NflGame[],
-  entries: NflStandingEntry[]
+  entries: NflStandingEntry[],
+  describeChance: (teamId: string) => string
 ): string =>
   NFL_TEAMS.filter(({ name, displayName }) =>
     new RegExp(`\\b(${name}|${displayName})\\b`, 'i').test(question)
@@ -200,7 +205,8 @@ const formatAskedTeams = (
     .map(({ espnId, displayName }) => {
       const entry = entries.find((e) => e.teamId === espnId);
       const record = entry ? ` ${formatRecord(entry.record)}.` : '';
-      return `Asked about the ${displayName}:${record} Last game: ${formatLastGame(games, espnId, getSideName)}. ${formatGamesLeft(games, espnId, getSideName)}.`;
+      const chance = entry ? ` ${describeChance(espnId)}` : '';
+      return `Asked about the ${displayName}:${record} Last game: ${formatLastGame(games, espnId, getSideName)}. ${formatGamesLeft(games, espnId, getSideName)}.${chance}`;
     })
     .join('\n');
 
@@ -214,6 +220,13 @@ export const formatNflContext = (games: NflGame[], season: number, question = ''
   const isOver = played.length === games.length;
   const left = games.filter((g) => !g.completed && g.state !== 'in');
   const next = left.filter((g) => g.week === left[0].week || g.week === (left[0].week ?? 0) + 1);
+  const [afcOut, nfcOut] = [
+    getOut('AFC', bracket.afc, divisionStandings, games),
+    getOut('NFC', bracket.nfc, divisionStandings, games),
+  ];
+  const [afcSure, nfcSure] = (['AFC', 'NFC'] as const).map((conference) =>
+    getInByWinningOut(getConferenceDivisions(conference, divisionStandings), games)
+  );
 
   const standings =
     played.length > 0
@@ -221,10 +234,10 @@ export const formatNflContext = (games: NflGame[], season: number, question = ''
           `NFL ${season} playoff seeds if the season ended now, from the games already played and the official tiebreakers:`,
           `AFC:\n${formatSeeds(bracket.afc, races)}`,
           `NFC:\n${formatSeeds(bracket.nfc, races)}`,
-          `Eliminated from the playoffs for certain, on record:\n${formatEliminated('AFC', bracket.afc, divisionStandings, games)}\n${formatEliminated('NFC', bracket.nfc, divisionStandings, games)}`,
+          `Eliminated from the playoffs for certain, on record:\n${formatTeams('AFC', afcOut)}\n${formatTeams('NFC', nfcOut)}`,
           isOver
             ? ''
-            : `In the playoffs for certain if they win every game they have left, whatever the other results, on record:\n${formatInByWinningOut('AFC', divisionStandings, games)}\n${formatInByWinningOut('NFC', divisionStandings, games)}`,
+            : `In the playoffs for certain if they win every game they have left, whatever the other results, on record:\n${formatTeams('AFC', afcSure)}\n${formatTeams('NFC', nfcSure)}`,
           formatSchedules(games, [...bracket.afc, ...bracket.nfc]),
           `Division standings:\n${Object.entries(divisionStandings)
             .map(([division, entries]) => formatDivision(division, entries, games))
@@ -236,7 +249,9 @@ export const formatNflContext = (games: NflGame[], season: number, question = ''
       : [`No game of the NFL ${season} season has been played yet, so nobody leads.`];
 
   return [
-    formatAskedTeams(question, games, Object.values(divisionStandings).flat()),
+    formatAskedTeams(question, games, Object.values(divisionStandings).flat(), (teamId) =>
+      describePlayoffChance(teamId, [...afcOut, ...nfcOut], [...afcSure, ...nfcSure], isOver)
+    ),
     ...standings,
     live.length > 0
       ? `Being played now, not final:\n${live.map((g) => formatLiveGame(g, getSideName)).join('\n')}`

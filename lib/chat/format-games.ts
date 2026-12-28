@@ -46,7 +46,7 @@ const getPlayed = (games: Game[], teamId: string): Game[] =>
 
 export const formatLastGame = (games: Game[], teamId: string, getName: GetName): string => {
   const last = getPlayed(games, teamId).at(-1);
-  return last ? describeGame(last, teamId, getName) : 'none played yet';
+  return last ? `${describeGame(last, teamId, getName)} on ${getGameDay(last)}` : 'none played yet';
 };
 
 export const formatResults = (games: Game[], teamId: string, getName: GetName): string =>

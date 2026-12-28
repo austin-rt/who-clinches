@@ -38,19 +38,21 @@ const live = makeGame(['g', 6], ['a', 20], { week: 5, completed: false, state: '
 describe('a finished game', () => {
   it('reads as a loss at its venue for the team that lost', () => {
     expect(formatLastGame([homeLoss], 'a', getName)).toBe(
-      'lost to Oklahoma 23-21 (week 12, at Alabama)'
+      'lost to Oklahoma 23-21 (week 12, at Alabama) on Sunday, September 8'
     );
   });
 
   it('reads as a win at the same venue for the team that won', () => {
     expect(formatLastGame([homeLoss], 'o', getName)).toBe(
-      'beat Alabama 23-21 (week 12, at Alabama)'
+      'beat Alabama 23-21 (week 12, at Alabama) on Sunday, September 8'
     );
   });
 
   it('reads as a tie when the scores are level', () => {
     const tie = makeGame(['g', 13], ['a', 13], { week: 3, neutralSite: true });
-    expect(formatLastGame([tie], 'a', getName)).toBe('tied Georgia 13-13 (week 3, neutral site)');
+    expect(formatLastGame([tie], 'a', getName)).toBe(
+      'tied Georgia 13-13 (week 3, neutral site) on Sunday, September 8'
+    );
   });
 
   it('names the championship game in place of its week', () => {

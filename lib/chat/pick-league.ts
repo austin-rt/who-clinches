@@ -29,7 +29,7 @@ const WHOLE_SEASON_SCENARIOS: Array<[string, RegExp]> = [
   ],
   [
     'flip_results',
-    /\b(all|every)\b.*\b(flip(ped)?|reversed?|(gone|went|go) the other way)\b|\b(flip(ped)?|reverse[sd]?)\b.*\b(all|every)\b/i,
+    /\b(all|every)\b.*\b((?<!coin )flip(ped)?|reversed?|(gone|went|go) the other way)\b|\b((?<!coin )flip(ped)?|reverse[sd]?)\b.*\b(all|every)\b/i,
   ],
   ['favorites_win', /\bno upsets?\b|\bchalk\b/i],
 ];

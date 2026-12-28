@@ -78,7 +78,7 @@ describe('formatConferenceContext', () => {
 
   it('counts a loss outside the conference as the last game', async () => {
     expect(await describeSeason(PLAYED)).toContain(
-      'Last game: lost to Florida State 31-17 (week 4, at Alabama). No games left.'
+      'Last game: lost to Florida State 31-17 (week 4, at Alabama) on Saturday, September 6. No games left.'
     );
   });
 

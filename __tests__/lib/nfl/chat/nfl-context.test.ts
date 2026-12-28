@@ -54,6 +54,32 @@ describe('formatNflContext', () => {
       expect(readAfc(wins(WINNERS))).toHaveLength(9);
     });
 
+    it.each([
+      [
+        'Jets',
+        'are out',
+        [...wins(WINNERS), jetsLeft],
+        'Eliminated from the playoffs for certain.',
+      ],
+      [
+        'Jets',
+        'are in by winning out',
+        [...wins(WINNERS.slice(0, 2)), jetsLeft],
+        'Not eliminated from the playoffs. In for certain if they win every game they have left.',
+      ],
+      [
+        'Jets',
+        'are neither',
+        [...wins(WINNERS.slice(0, 3)), jetsLeft],
+        '(week 3). Not eliminated from the playoffs.',
+      ],
+      ['Jets', 'missed the playoffs', wins(WINNERS), 'Missed the playoffs.'],
+      ['Bills', 'made the playoffs', wins(WINNERS), 'Made the playoffs.'],
+    ])('tell a question about the %s that they %s', (team, _name, games, expected) => {
+      const asked = formatNflContext(games, 2026, `How are the ${team} doing?`).split('\n')[0];
+      expect(asked.endsWith(expected)).toBe(true);
+    });
+
     describe('the teams in for certain by winning out', () => {
       const readAfcSure = (games: NflGame[]) =>
         formatNflContext(games, 2026)
@@ -110,7 +136,7 @@ describe('formatNflContext', () => {
   it.each([
     [
       'Who do the Bills have left?',
-      'Asked about the Buffalo Bills: 3-0. Last game: beat New York Jets 27-3 (week 3, at New York Jets). 1 left: at home against New England Patriots (week 5).',
+      'Asked about the Buffalo Bills: 3-0. Last game: beat New York Jets 27-3 (week 3, at New York Jets) on Sunday, September 8. 1 left: at home against New England Patriots (week 5).',
     ],
     ['Who leads the AFC?', 'NFL 2026 playoff seeds'],
   ])('starts with the teams %s names', (question, start) => {
@@ -119,7 +145,7 @@ describe('formatNflContext', () => {
 
   it('gives a team its records, last result and games left on one line', () => {
     expect(text).toContain(
-      '1. Buffalo Bills (BUF): 3-0 overall, 3-0 in the division, 3-0 in the conference. Last game: beat New York Jets 27-3 (week 3, at New York Jets). 1 left: at home against New England Patriots (week 5).'
+      '1. Buffalo Bills (BUF): 3-0 overall, 3-0 in the division, 3-0 in the conference. Last game: beat New York Jets 27-3 (week 3, at New York Jets) on Sunday, September 8. 1 left: at home against New England Patriots (week 5).'
     );
   });
 
