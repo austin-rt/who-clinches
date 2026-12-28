@@ -5,6 +5,7 @@ interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  pending?: boolean;
 }
 
 interface ChatSession {

@@ -37,7 +37,7 @@ const SignInForm = ({ signInLink }: { signInLink: SignInLink }) => {
         <button
           type="button"
           onClick={useAnotherAddress}
-          className="text-center text-xs text-base-content underline underline-offset-2"
+          className="mx-auto block text-xs text-base-content underline underline-offset-2"
           data-testid="chat-sign-in-another"
         >
           Use another email

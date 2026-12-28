@@ -1,4 +1,4 @@
-import { useState, useReducer, useEffect, useCallback } from 'react';
+import { useState, useReducer, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
 import { setSeason } from '@/app/store/appSlice';
 import type { GameLean, TeamMetadata } from '@/app/store/api';
@@ -54,9 +54,12 @@ export const useNflGames = () => {
     isError: false,
   });
 
+  useLayoutEffect(() => {
+    if (lastLoaded.season !== null) appDispatch(setSeason(lastLoaded.season));
+  }, [appDispatch]);
+
   useEffect(() => {
     let cancelled = false;
-    if (lastLoaded.season !== null) appDispatch(setSeason(lastLoaded.season));
     dispatch({ type: 'fetch' });
 
     fetch('/api/games/nfl')

@@ -33,7 +33,9 @@ export const useChatSessions = (conferenceHint?: string) => {
   const history = useAppSelector((s) => s.chat.history ?? []);
 
   const [sessions, setSessions] = useState<ChatSession[]>(() =>
-    persistedSessions.length > 0 ? persistedSessions : [makeSession('New chat', conferenceHint)]
+    persistedSessions.length > 0
+      ? persistedSessions.map((s) => ({ ...s, messages: s.messages.filter((m) => !m.pending) }))
+      : [makeSession('New chat', conferenceHint)]
   );
   const [activeIndex, setActiveIndex] = useState(() => {
     if (conferenceHint) {
