@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/app/components/Button';
 import { Input } from '@/app/components/Input';
@@ -67,6 +67,57 @@ const Stat = ({ label, value }: { label: string; value: string | number }) => (
   </div>
 );
 
+type CreditAction = 'grant' | 'revoke';
+
+const CreditRow = ({
+  action,
+  color,
+  loading,
+  onSubmit,
+}: {
+  action: CreditAction;
+  color: 'primary' | 'error';
+  loading: boolean;
+  onSubmit: (action: CreditAction, identifier: string, amount: string) => Promise<void>;
+}) => {
+  const [identifier, setIdentifier] = useState('');
+  const [amount, setAmount] = useState('');
+
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <div className="sm:flex-1">
+        <Input
+          size="sm"
+          label="User ID or email"
+          data-testid={`credit-${action}-id`}
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
+          placeholder="778ffdda-9020-4016-91cc-13bf8edc21af"
+          className="h-9"
+        />
+      </div>
+      <div className="sm:w-28">
+        <Input.Number
+          size="sm"
+          label="Credits"
+          data-testid={`credit-${action}-amount`}
+          value={amount}
+          onChange={setAmount}
+        />
+      </div>
+      <Button.Stroked
+        size="sm"
+        color={color}
+        data-testid={`credit-${action}`}
+        onClick={() => onSubmit(action, identifier, amount)}
+        disabled={loading || !identifier || !amount}
+      >
+        {action === 'grant' ? 'Grant' : 'Revoke'}
+      </Button.Stroked>
+    </div>
+  );
+};
+
 const chatUserColumnHelper = createColumnHelper<ChatUserRow>();
 
 export default function ChatCreditsPanel({
@@ -79,10 +130,13 @@ export default function ChatCreditsPanel({
   showMessage: (msg: string) => void;
 }) {
   const adminFetch = useAdminFetch();
-  const [grantIdentifier, setGrantIdentifier] = useState('');
-  const [grantAmount, setGrantAmount] = useState('');
-  const [revokeIdentifier, setRevokeIdentifier] = useState('');
   const [creditActionLoading, setCreditActionLoading] = useState(false);
+  const [creditAnswer, setCreditAnswer] = useState<{ text: string; failed: boolean } | null>(null);
+  const answerRef = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (creditAnswer) answerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [creditAnswer]);
 
   const copyToClipboard = useCallback(
     (text: string) => {
@@ -92,13 +146,10 @@ export default function ChatCreditsPanel({
     [showMessage]
   );
 
-  const handleCreditAction = async (
-    action: 'grant' | 'revoke',
-    identifier: string,
-    amount?: string
-  ) => {
+  const handleCreditAction = async (action: CreditAction, identifier: string, amount: string) => {
     if (!identifier.trim()) return;
     setCreditActionLoading(true);
+    setCreditAnswer(null);
     try {
       const res = await adminFetch('/api/admin/credit-stats', {
         method: 'POST',
@@ -106,21 +157,22 @@ export default function ChatCreditsPanel({
         body: JSON.stringify({
           action,
           identifier: identifier.trim(),
-          amount: amount ? Number(amount) : undefined,
+          amount: Number(amount),
         }),
       });
       if (!res) return;
       const data = await res.json();
       if (!res.ok) {
-        showMessage(data.error ?? 'Failed');
+        setCreditAnswer({ text: data.error ?? 'Failed', failed: true });
         return;
       }
-      showMessage(
-        `${action === 'grant' ? 'Granted' : 'Revoked'} ${data.credits} credits → balance: ${data.newBalance}`
-      );
+      setCreditAnswer({
+        text: `${action === 'grant' ? 'Granted' : 'Revoked'} ${data.credits} credits → balance: ${data.newBalance}`,
+        failed: false,
+      });
       onRefresh();
     } catch {
-      showMessage('Request failed');
+      setCreditAnswer({ text: 'Request failed', failed: true });
     } finally {
       setCreditActionLoading(false);
     }
@@ -236,49 +288,26 @@ export default function ChatCreditsPanel({
       <Divider className="my-3" />
 
       <div className="space-y-2">
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Input
-              size="sm"
-              label="User ID or email"
-              value={grantIdentifier}
-              onChange={(e) => setGrantIdentifier(e.target.value)}
-              placeholder="778ffdda-9020-4016-91cc-13bf8edc21af"
-              className="h-9"
-            />
-          </div>
-          <div className="w-28">
-            <Input.Number size="sm" label="Credits" value={grantAmount} onChange={setGrantAmount} />
-          </div>
-          <Button.Stroked
-            size="sm"
-            color="primary"
-            onClick={() => handleCreditAction('grant', grantIdentifier, grantAmount)}
-            disabled={creditActionLoading || !grantIdentifier || !grantAmount}
-          >
-            Grant
-          </Button.Stroked>
-        </div>
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            <Input
-              size="sm"
-              label="User ID or email"
-              value={revokeIdentifier}
-              onChange={(e) => setRevokeIdentifier(e.target.value)}
-              placeholder="778ffdda-9020-4016-91cc-13bf8edc21af"
-              className="h-9"
-            />
-          </div>
-          <Button.Stroked
-            size="sm"
-            color="error"
-            onClick={() => handleCreditAction('revoke', revokeIdentifier)}
-            disabled={creditActionLoading || !revokeIdentifier}
-          >
-            Revoke
-          </Button.Stroked>
-        </div>
+        <CreditRow
+          action="grant"
+          color="primary"
+          loading={creditActionLoading}
+          onSubmit={handleCreditAction}
+        />
+        <CreditRow
+          action="revoke"
+          color="error"
+          loading={creditActionLoading}
+          onSubmit={handleCreditAction}
+        />
+        <p
+          ref={answerRef}
+          role="status"
+          data-testid="credit-action-answer"
+          className={cn('text-sm', creditAnswer?.failed ? 'text-error' : 'text-success')}
+        >
+          {creditAnswer?.text}
+        </p>
       </div>
     </>
   );

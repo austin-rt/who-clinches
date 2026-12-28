@@ -9,15 +9,14 @@ import ChatDrawer from '@/app/components/Chat/ChatDrawer';
 import ChatSearchBar from '@/app/components/Chat/ChatSearchBar';
 import { useAppSelector } from '@/app/store/hooks';
 import CfbConferenceGrid from '@/app/components/CfbConferenceGrid';
+import TeamLogo from '@/app/components/Common/TeamLogo';
+import { nflConfLogo, nflTeamLogo } from '@/app/nfl/utils';
 import {
   NFL_CONFERENCES,
   getTeamsInDivision,
   type NflConference,
   type NflDivisionId,
 } from '@/lib/nfl/constants';
-
-const nflTeamLogo = (abbrev: string) =>
-  `https://a.espncdn.com/i/teamlogos/nfl/500/${abbrev.toLowerCase()}.png`;
 
 const NFL_DIVISION_ORDER = ['North', 'South', 'East', 'West'] as const;
 
@@ -52,12 +51,12 @@ const NflDivisionRow = ({ conf, divName }: { conf: NflConference; divName: strin
               href={`/nfl/${conf.toLowerCase()}/${divName.toLowerCase()}/${t.abbrev.toLowerCase()}`}
               className="group flex flex-col items-center gap-1 rounded-lg border border-black/5 bg-gradient-to-b from-white to-black/[0.02] p-2 transition-all hover:from-black/[0.02] hover:to-black/[0.05] dark:border-white/10 dark:from-white/20 dark:to-white/15 dark:hover:from-white/25 dark:hover:to-white/20"
             >
-              <Image
+              <TeamLogo
                 src={nflTeamLogo(t.abbrev)}
                 alt={t.displayName}
                 width={32}
                 height={32}
-                className="h-8 w-8 object-contain"
+                className="h-8 w-8"
               />
               <span className="text-base-content/70 text-[10px] font-medium group-hover:text-base-content">
                 {t.abbrev}
@@ -77,12 +76,12 @@ const NflConferenceSection = ({ conf }: { conf: NflConference }) => {
         href={`/nfl/${conf.toLowerCase()}`}
         className="group flex flex-col items-center gap-1.5 rounded-xl border border-black/5 bg-gradient-to-b from-white to-black/[0.02] px-4 py-3 transition-all hover:from-black/[0.02] hover:to-black/[0.05] dark:border-white/10 dark:from-white/20 dark:to-white/15 dark:hover:from-white/25 dark:hover:to-white/20"
       >
-        <Image
-          src={`https://a.espncdn.com/i/teamlogos/nfl/500/${conf.toLowerCase()}.png`}
+        <TeamLogo
+          src={nflConfLogo(conf)}
           alt={conf}
           width={48}
           height={48}
-          className="h-12 w-12 object-contain"
+          className="h-12 w-12"
           unoptimized
         />
         <span className="text-base-content/80 text-sm font-semibold group-hover:text-base-content">

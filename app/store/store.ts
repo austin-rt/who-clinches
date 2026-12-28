@@ -22,7 +22,7 @@ const appPersistConfig = {
 const chatPersistConfig = {
   key: 'chat',
   storage,
-  blacklist: ['drawerOpen', 'usage'],
+  blacklist: ['drawerOpen', 'email', 'signInLinkSent', 'isMaintainer', 'usage'],
 };
 
 const persistedUiReducer = persistReducer(uiPersistConfig, uiReducer);

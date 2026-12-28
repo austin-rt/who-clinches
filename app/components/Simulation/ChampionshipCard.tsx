@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import TeamLogo from '@/app/components/Common/TeamLogo';
 import { StandingEntry } from '@/app/store/api';
 
 interface ChampionshipCardProps {
@@ -17,12 +17,12 @@ const ChampionshipCard = ({ team1, team2 }: ChampionshipCardProps) => {
             <span className="text-base-content/50 text-xs font-semibold leading-tight">#1</span>
             <div className="flex h-24 w-24 items-center justify-center">
               {team1.logo && (
-                <Image
+                <TeamLogo
                   src={team1.logo}
                   alt={team1.abbrev}
                   width={64}
                   height={64}
-                  className="pointer-events-none h-24 w-auto object-contain"
+                  className="pointer-events-none h-24 w-auto"
                   unoptimized
                 />
               )}
@@ -39,12 +39,12 @@ const ChampionshipCard = ({ team1, team2 }: ChampionshipCardProps) => {
             <span className="text-base-content/50 text-xs font-semibold leading-tight">#2</span>
             <div className="flex h-24 w-24 items-center justify-center">
               {team2.logo && (
-                <Image
+                <TeamLogo
                   src={team2.logo}
                   alt={team2.abbrev}
                   width={64}
                   height={64}
-                  className="pointer-events-none h-24 w-auto object-contain"
+                  className="pointer-events-none h-24 w-auto"
                   unoptimized
                 />
               )}

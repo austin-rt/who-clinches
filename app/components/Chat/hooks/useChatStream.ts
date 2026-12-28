@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/app/store/hooks';
-import { setUsage as setReduxUsage } from '@/app/store/chatSlice';
+import { setIsMaintainer, setUsage as setReduxUsage } from '@/app/store/chatSlice';
 import { type ChatMessage } from '../ChatDrawer';
 
 interface UseChatStreamOptions {
@@ -30,10 +30,17 @@ export const useChatStream = ({
   const [retryAfter, setRetryAfter] = useState<number | null>(null);
   const [windowResetsAt, setWindowResetsAt] = useState<number | null>(null);
   const [providerLimit, setProviderLimit] = useState(false);
-  const [isMaintainer, setIsMaintainer] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<string[]>([]);
+
+  useEffect(
+    () => () => {
+      pendingRef.current = [];
+      abortRef.current?.abort();
+    },
+    []
+  );
 
   const sendMessage = useCallback(
     async (text: string, opts?: { skipBubble?: boolean }) => {
@@ -78,12 +85,14 @@ export const useChatStream = ({
         if (res.status === 429) {
           const body = await res.json().catch(() => ({}));
           if (body.error === 'window_limit') {
-            setWindowResetsAt(Date.now() + (body.windowResetsIn ?? 0));
+            const resetsAt = Date.now() + (body.windowResetsIn ?? 0);
+            setWindowResetsAt(resetsAt);
             dispatch(
               setReduxUsage({
                 freeRemaining: body.freeRemaining ?? 0,
                 creditsRemaining: body.creditsRemaining ?? 0,
                 source: null,
+                windowResetsAt: resetsAt,
               })
             );
             setShowTyping(false);
@@ -143,7 +152,7 @@ export const useChatStream = ({
               needsNewBubble = true;
               setShowTyping(true);
             } else if (data.type === 'done') {
-              if (data.maintainer) setIsMaintainer(true);
+              dispatch(setIsMaintainer(!!data.maintainer));
               if (data.usage) {
                 const { windowResetsIn, ...rest } = data.usage;
                 dispatch(
@@ -202,7 +211,6 @@ export const useChatStream = ({
     retryAfter,
     windowResetsAt,
     providerLimit,
-    isMaintainer,
     abortRef,
     pendingRef,
     sendMessage,

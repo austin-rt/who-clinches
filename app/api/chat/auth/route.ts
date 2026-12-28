@@ -1,7 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createMagicLink, sendMagicLinkEmail, wasLinkJustSent } from '@/lib/chat/magic-link';
 import { buildAdminClearCookieHeader, endAdminSession } from '@/lib/admin/chat-admin';
+import { getOrCreateChatIdentity } from '@/lib/chat/identity';
+import { db } from '@/lib/db/client';
 import { logError } from '@/lib/errorLogger';
+
+export const GET = async (request: NextRequest) => {
+  try {
+    const { chatUserId, setCookie: isStranger } = getOrCreateChatIdentity(request);
+    const user = isStranger
+      ? null
+      : await db.chatUser.findUnique({
+          where: { anonymousId: chatUserId },
+          select: { email: true },
+        });
+    return Response.json(
+      { email: user?.email ?? null },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
+  } catch (error) {
+    await logError(error, { endpoint: '/api/chat/auth', action: 'read-signed-in-email' });
+    return Response.json({ error: 'Failed to read the sign-in' }, { status: 500 });
+  }
+};
 
 export const DELETE = async (request: NextRequest) => {
   const secure = process.env.VERCEL_ENV ? '; Secure' : '';
@@ -40,7 +61,12 @@ export const POST = async (request: NextRequest) => {
 
     const token = await createMagicLink(email);
 
-    await sendMagicLinkEmail(email, token);
+    try {
+      await sendMagicLinkEmail(email, token);
+    } catch (error) {
+      await db.magicLink.deleteMany({ where: { token } });
+      throw error;
+    }
     return Response.json({ sent: true });
   } catch (error) {
     await logError(error, { endpoint: '/api/chat/auth', action: 'send-magic-link' });

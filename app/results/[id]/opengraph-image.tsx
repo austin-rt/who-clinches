@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og';
 import { db } from '@/lib/db/client';
 import type { SimulateResponse, StandingEntry } from '@/app/store/api';
 import type { GameLean } from '@/lib/types';
+import { darkLogo } from '@/lib/utils/darkLogo';
 
 interface SnapshotPayload {
   input: { overrides: Record<string, { homeScore: number; awayScore: number }> };
@@ -64,7 +65,7 @@ const OGImage = async ({ params }: { params: Promise<{ id: string }> }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div style={{ fontSize: 40, fontWeight: 700 }}>
-              {snapshot.conf.toUpperCase()} {snapshot.season}
+              {`${snapshot.conf.toUpperCase()} ${snapshot.season}`}
             </div>
             <div style={{ fontSize: 20, color: '#a0a0b0' }}>Simulation Results</div>
           </div>
@@ -109,11 +110,13 @@ const OGImage = async ({ params }: { params: Promise<{ id: string }> }) => {
                 fontSize: 20,
               }}
             >
-              <span style={{ width: '28px', textAlign: 'right', color: '#a0a0b0' }}>{s.rank}.</span>
-              {s.logo && <img src={s.logo} alt="" width={24} height={24} />}
+              <span
+                style={{ width: '28px', textAlign: 'right', color: '#a0a0b0' }}
+              >{`${s.rank}.`}</span>
+              {s.logo && <img src={darkLogo(s.logo)} alt="" width={24} height={24} />}
               <span>{s.displayName}</span>
               <span style={{ color: '#a0a0b0' }}>
-                ({s.confRecord.wins}-{s.confRecord.losses})
+                {`(${s.confRecord.wins}-${s.confRecord.losses})`}
               </span>
             </div>
           ))}
@@ -134,7 +137,7 @@ export default OGImage;
 const TeamBlock = ({ team }: { team: StandingEntry }) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
-      {team.logo && <img src={team.logo} alt="" width={72} height={72} />}
+      {team.logo && <img src={darkLogo(team.logo)} alt="" width={72} height={72} />}
       <span style={{ fontSize: 24, fontWeight: 600 }}>{team.abbrev}</span>
     </div>
   );

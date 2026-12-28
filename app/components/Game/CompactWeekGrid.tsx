@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { GameLean } from '@/lib/types';
 import CompactGameButton from './CompactGameButton';
-import { Divider } from '../Common';
+import { Divider, GameCount } from '../Common';
 import { WeekResetButton } from '../Simulation';
 import { useUIState } from '@/app/store/useUI';
 import { useAppDispatch } from '@/app/store/hooks';
@@ -12,7 +12,6 @@ import { setHideCompletedGames } from '@/app/store/uiSlice';
 interface CompactWeekGridProps {
   completedWeeks: GameLean[][];
   remainingWeeks: GameLean[][];
-  onReset?: () => void;
 }
 
 interface WeekData {
@@ -42,19 +41,22 @@ const buildWeekData = (weeks: GameLean[][]): WeekData[] =>
     return { weekNumber, dateRange, games: weekGames };
   });
 
-const CompactWeekSection = ({ week, onReset }: { week: WeekData; onReset?: () => void }) => {
+const CompactWeekSection = ({ week }: { week: WeekData }) => {
   const [isOpen, setIsOpen] = useState(true);
 
   return (
-    <div className="collapse collapse-arrow rounded-lg border border-stroke">
+    <div
+      data-testid={`week-${week.weekNumber}`}
+      className="collapse collapse-arrow rounded-lg border border-stroke"
+    >
       <input type="checkbox" checked={isOpen} onChange={(e) => setIsOpen(e.target.checked)} />
       <div className="collapse-title min-h-0 py-2 text-base font-semibold">
         Week {week.weekNumber} - <span className="font-normal">{week.dateRange}</span>
       </div>
       <div className="collapse-content !p-0">
         <Divider className="m-2" />
-        <WeekResetButton weekGames={week.games} onReset={onReset} className="px-4 pb-1" />
-        <div className="flex flex-wrap gap-2 px-4 pb-3">
+        <WeekResetButton weekGames={week.games} className="px-4 pb-1" />
+        <div className="grid grid-cols-2 gap-2 px-2 pb-3 sm:flex sm:flex-wrap sm:px-4">
           {week.games.map((game) => (
             <CompactGameButton key={game._id} game={game} />
           ))}
@@ -64,7 +66,7 @@ const CompactWeekSection = ({ week, onReset }: { week: WeekData; onReset?: () =>
   );
 };
 
-const CompactWeekGrid = ({ completedWeeks, remainingWeeks, onReset }: CompactWeekGridProps) => {
+const CompactWeekGrid = ({ completedWeeks, remainingWeeks }: CompactWeekGridProps) => {
   const dispatch = useAppDispatch();
   const { hideCompletedGames } = useUIState();
   const isCompletedOpen = !hideCompletedGames;
@@ -89,12 +91,12 @@ const CompactWeekGrid = ({ completedWeeks, remainingWeeks, onReset }: CompactWee
             onChange={(e) => dispatch(setHideCompletedGames(!e.target.checked))}
           />
           <div className="collapse-title text-lg font-semibold">
-            Completed Games ({totalCompletedGames} {totalCompletedGames === 1 ? 'game' : 'games'})
+            Completed Games <GameCount count={totalCompletedGames} />
           </div>
           <div className="collapse-content">
             <div className="flex flex-col gap-4 pt-2">
               {completedData.map((week) => (
-                <CompactWeekSection key={week.weekNumber} week={week} onReset={onReset} />
+                <CompactWeekSection key={week.weekNumber} week={week} />
               ))}
             </div>
           </div>
@@ -103,11 +105,11 @@ const CompactWeekGrid = ({ completedWeeks, remainingWeeks, onReset }: CompactWee
       {remainingData.length > 0 && (
         <div className="rounded-lg bg-base-200 p-4">
           <h2 className="mb-4 px-2 text-lg font-semibold">
-            Remaining Games ({totalRemainingGames} {totalRemainingGames === 1 ? 'game' : 'games'})
+            Remaining Games <GameCount count={totalRemainingGames} />
           </h2>
           <div className="flex flex-col gap-4">
             {remainingData.map((week) => (
-              <CompactWeekSection key={week.weekNumber} week={week} onReset={onReset} />
+              <CompactWeekSection key={week.weekNumber} week={week} />
             ))}
           </div>
         </div>

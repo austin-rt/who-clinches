@@ -30,7 +30,7 @@ export const POST = async (
       return NextResponse.json({ error: `Unsupported sport: ${sportParam}` }, { status: 400 });
     }
 
-    if (!isValidConference(confParam)) {
+    if (!isValidConference(confParam, sportParam)) {
       return NextResponse.json({ error: `Unsupported conference: ${confParam}` }, { status: 400 });
     }
 

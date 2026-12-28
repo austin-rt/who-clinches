@@ -40,7 +40,7 @@ export const isValidSport = (sport: string): sport is SportSlug => {
 };
 
 export const getConferenceMetadata = (conf: string): CFBConferenceMetadata | null => {
-  return conf in CFB_SPORT.conferences
+  return Object.hasOwn(CFB_SPORT.conferences, conf)
     ? CFB_SPORT.conferences[conf as CFBConferenceAbbreviation]
     : null;
 };
@@ -49,7 +49,9 @@ export const isValidConference = (
   conf: string,
   sport?: SportSlug
 ): conf is CFBConferenceAbbreviation | NflConferenceSlug => {
-  if (sport === 'nfl') return conf in NFL_SPORT.conferencesBySlug;
-  if (sport === 'cfb') return conf in CFB_SPORT.conferences;
-  return conf in CFB_SPORT.conferences || conf in NFL_SPORT.conferencesBySlug;
+  if (sport === 'nfl') return Object.hasOwn(NFL_SPORT.conferencesBySlug, conf);
+  if (sport === 'cfb') return Object.hasOwn(CFB_SPORT.conferences, conf);
+  return (
+    Object.hasOwn(CFB_SPORT.conferences, conf) || Object.hasOwn(NFL_SPORT.conferencesBySlug, conf)
+  );
 };
