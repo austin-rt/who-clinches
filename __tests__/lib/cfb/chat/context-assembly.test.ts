@@ -172,7 +172,7 @@ describe('formatConferenceContext', () => {
       const text = await describeSeason([...PLAYED, title]);
       expect([
         text.includes(
-          'The championship game has been played, so the title race is over: Auburn beat Alabama 28-7 and won the title. Every team except Auburn is eliminated from the conference title race and has no path to the title: Alabama, Georgia. No conference game is left and the title race is over'
+          'The championship game has been played, so the title race is over: Auburn beat Alabama 28-7 and won the title. Every team except Auburn is eliminated from the conference title race and has no path to the title: Alabama, Georgia. No conference game is left and the title race is over, so no team, Auburn included, has an easy or a hard path or schedule remaining.'
         ),
         text.includes('The tiebreakers sen'),
       ]).toEqual([true, false]);
