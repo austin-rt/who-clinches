@@ -63,6 +63,7 @@ describe('pickLeague', () => {
     ['a team playing in an NFL city', 'Did Alabama win in Dallas?', 'mac', 'sec'],
     ['the page for a game in an NFL city', 'Who won in Dallas?', 'mac', 'mac'],
     ['a team playing at an NFL city', 'Did Alabama win at Dallas?', 'mac', 'sec'],
+    ['a team beside an NFL city', 'Is the Dallas game the next one for Alabama?', 'mac', 'sec'],
     ['a school beside its nickname', 'Did Louisville win? Go Cardinals', 'sec', 'acc'],
     ['a school that shares both names', 'Did the Pittsburgh Panthers win?', 'sec', 'acc'],
   ])('takes %s', (_name, message, page, conf) => {
@@ -81,6 +82,7 @@ describe('pickLeague', () => {
     ['its page when nothing is named', 'Who has the 1 seed?', 'NFL'],
     ['a short nickname on its page', 'Can the Pack get a wild card?', 'NFL'],
     ['a short nickname in lower case on its page', 'can the pack get in?', 'NFL'],
+    ['a short nickname in lower case on another page', 'did the pack win?', 'sec'],
     ['a short nickname with no "the" on its page', 'Go Pack go', 'NFL'],
     ['a nickname only fans use, on its page', 'What if the Hawks lose?', 'NFL'],
     ['an abbreviation a school shares, on its page', 'What if BUF loses?', 'NFL'],
@@ -256,6 +258,7 @@ describe('pickLeague', () => {
     'Which teams need to lose if they win?',
     'Which teams have to lose if they win?',
     'Which teams must lose if they win?',
+    'Which teams need to lose if they win out and finish 11-1?',
     'Which teams could they face if they win?',
     'Which teams can pass them if they lose?',
   ])('reads "%s" as being about the team before', (message) => {

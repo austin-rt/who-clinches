@@ -214,8 +214,7 @@ const findTitleGame = ({ games, teams }: ConferenceData): GameLean | undefined =
       isRegularSeason(g) &&
       g.conferenceGame &&
       isChampionship(g) &&
-      ids.includes(g.home.teamId) &&
-      ids.includes(g.away.teamId)
+      [g.home.teamId, g.away.teamId].every((id) => ids.includes(id))
   );
 };
 
@@ -228,7 +227,7 @@ const formatTitleRace = (data: ConferenceData): string => {
   );
   const title = findTitleGame(data);
   const isPlayedOut = confGames.every((g) => g.completed);
-  if (title?.completed || isPlayedOut) {
+  if (title || isPlayedOut) {
     const finalists = title ? [title.home.teamId, title.away.teamId] : championship;
     const others = standings.map((s) => s.teamId).filter((id) => !finalists.includes(id));
     const race = title?.completed

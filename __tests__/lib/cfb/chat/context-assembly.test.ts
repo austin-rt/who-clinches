@@ -195,11 +195,21 @@ describe('formatConferenceContext', () => {
     });
   });
 
-  it('keeps the tiebreakers while the championship game has no teams yet', async () => {
-    const [north, south] = ['North winner', 'South winner'].map((school, i) =>
-      createMockTeam({ id: 900 + i, school })
+  it('counts the others out once the championship game is set, with a game left', async () => {
+    const later = { startDate: '2999-12-12T20:00:00Z' };
+    const title = makeGame(15, [AUBURN, null], [ALABAMA, null], {
+      ...later,
+      notes: 'SEC Championship',
+    });
+    const last = makeGame(16, [GEORGIA, null], [AUBURN, null], later);
+    expect(await describeSeason([...PLAYED, title, last])).toContain(
+      'The championship game is set, so these are eliminated from the conference title race: Georgia.\n'
     );
-    const unset = makeGame(15, [north, null], [south, null], {
+  });
+
+  it('keeps the tiebreakers while a team of the championship game is not known', async () => {
+    const winner = createMockTeam({ id: 900, school: 'South winner' });
+    const unset = makeGame(15, [ALABAMA, null], [winner, null], {
       notes: 'SEC Championship',
       startDate: '2999-12-06T20:00:00Z',
     });
