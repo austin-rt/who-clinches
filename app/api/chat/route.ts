@@ -329,7 +329,7 @@ const describeSubject = ({ conf, wantsNfl, teams, couldBe }: LeagueChoice): stri
   if (couldBe.length > 0) {
     return (
       `The user may be referring to one of these teams: ${couldBe.join(', ')}. ` +
-      'Ask them to clarify which team they mean.'
+      'Your whole answer is one short question asking which team they mean.'
     );
   }
   if (teams.length > 0) {
@@ -754,14 +754,12 @@ export const POST = async (request: NextRequest) => {
 
     const tools: ModelTool[] = [standingsTool, cfbdLookupTool, espnNflLookupTool];
     if (graphqlToolEnabled) tools.unshift(cfbdGraphqlTool);
-    if (wantsNfl) tools.unshift(simulateNflTool);
-    if (conf && confData) tools.unshift(simulateTool);
+    const isClear = couldBe.length === 0;
+    if (isClear && wantsNfl) tools.unshift(simulateNflTool);
+    if (isClear && conf && confData) tools.unshift(simulateTool);
     const whatIfTool = conf ? simulateTool : simulateNflTool;
     const mustSimulate =
-      WHAT_IF.test(message) &&
-      !ASKS_WHICH_TEAMS_CAN.test(message) &&
-      couldBe.length === 0 &&
-      tools.includes(whatIfTool);
+      WHAT_IF.test(message) && !ASKS_WHICH_TEAMS_CAN.test(message) && tools.includes(whatIfTool);
 
     const systemWithCatalog =
       systemPrompt +

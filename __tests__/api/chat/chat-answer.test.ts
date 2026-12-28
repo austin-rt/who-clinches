@@ -448,14 +448,19 @@ describe('POST /api/chat', () => {
       await ask('Did the Tigers win?', 'mac');
 
       expect(getQuestionSent()).toContain(
-        'The user may be referring to one of these teams: LSU (SEC), Clemson (ACC), Auburn (SEC). Ask them to clarify which team they mean.'
+        'The user may be referring to one of these teams: LSU (SEC), Clemson (ACC), Auburn (SEC). Your whole answer is one short question asking which team they mean.'
       );
     });
 
-    it('runs no simulation before it knows which', async () => {
-      await ask('What if the Tigers win out?', 'sec');
+    it.each([
+      ['What if the Tigers win out?', 'sec', []],
+      ['What if New York loses?', 'NFL', []],
+      ['What if Clemson wins out?', 'acc', ['simulate_scenario']],
+    ])('offers the simulator once it knows which for %s', async (message, page, expected) => {
+      await ask(message, page);
 
-      expect(mockAsk.mock.calls[0][2]).toBeUndefined();
+      const offered = mockAsk.mock.calls[0][1].map(({ name }) => name);
+      expect(offered.filter((name) => name.startsWith('simulate'))).toEqual(expected);
     });
 
     it('tells the model which one the page has', async () => {
