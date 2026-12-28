@@ -53,7 +53,10 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    files: ['app/admin/components/RedisKeysTable.tsx'],
+    files: [
+      'app/admin/components/ChatCreditsPanel.tsx',
+      'app/admin/components/RedisKeysTable.tsx',
+    ],
     rules: {
       'react-hooks/incompatible-library': 'off',
     },
