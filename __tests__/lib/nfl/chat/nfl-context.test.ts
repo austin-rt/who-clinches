@@ -54,24 +54,34 @@ describe('formatNflContext', () => {
       expect(readAfc(wins(WINNERS))).toHaveLength(9);
     });
 
-    describe('the teams in by winning out', () => {
-      const readWinningOut = (games: NflGame[]) =>
+    describe('the teams in for certain by winning out', () => {
+      const readAfcSure = (games: NflGame[]) =>
         formatNflContext(games, 2026)
-          .match(/win every game left, with the favorites winning the others: (.*)\./)?.[1]
+          .match(/whatever the other results, on record:\nAFC: (.*)/)?.[1]
           .split(', ') ?? [];
 
-      it('include a team that takes the last wild card only by winning out', () => {
-        const miamiSplit = [beat('MIA', 'SF', 1), beat('SEA', 'MIA', 2)];
-        expect(readWinningOut([...wins(WINNERS.slice(0, 5)), ...miamiSplit, jetsLeft])).toEqual([
-          'Green Bay Packers',
-          'New York Jets',
-        ]);
-      });
+      const oneWinEach = (winners: string[]) =>
+        winners.map((winner, i) => beat(winner, NFC_OPPONENTS[i], 1));
 
-      it('leave out a team that falls short of every seed even by winning out', () => {
-        expect(readWinningOut([...wins(WINNERS), beat('SF', 'NYJ', 1), jetsLeft])).toEqual([
-          'Green Bay Packers',
-        ]);
+      it.each([
+        ['two other teams can match it', wins(WINNERS.slice(0, 2)), ['New York Jets']],
+        [
+          'only teams outside its division can match it',
+          wins(['BAL', 'CIN', 'HOU']),
+          ['New York Jets'],
+        ],
+        [
+          'three other teams, a division rival among them, can match it',
+          wins(WINNERS.slice(0, 3)),
+          ['nobody yet'],
+        ],
+        [
+          'three other teams, a division rival among them, can draw level with it',
+          oneWinEach(WINNERS.slice(0, 3)),
+          ['nobody yet'],
+        ],
+      ])('take a team when %s', (_name, games, expected) => {
+        expect(readAfcSure([...games, jetsLeft])).toEqual(expected);
       });
     });
   });

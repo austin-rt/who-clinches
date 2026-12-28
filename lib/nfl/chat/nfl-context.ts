@@ -14,7 +14,6 @@ import { getDefaultNflSeason } from '@/lib/nfl/helpers/get-default-season-nfl';
 import { reshapeEspnGames } from '@/lib/nfl/reshape-espn';
 import { runNflSimulation } from '@/lib/nfl/runNflSimulation';
 import { formatRecord } from '@/lib/nfl/tiebreaker-rules/helpers';
-import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
 import type { GameTeam, NflGame, NflStandingEntry, NflTieLog } from '@/lib/nfl/types';
 
 export const formatProjection = (entries: NflStandingEntry[]): string =>
@@ -125,15 +124,45 @@ const formatTie = ({ procedure, teams, steps }: NflTieLog): string => {
   return `${list(teams)} (${procedure} tie): ${decided.join(', then ')}.${tried}`;
 };
 
+const getInByWinningOut = (
+  divisions: NflStandingEntry[][],
+  games: NflGame[]
+): NflStandingEntry[] => {
+  const getMost = (entry: NflStandingEntry) => countWins(entry) + countLeft(games, entry);
+  return divisions.flatMap((division) =>
+    division.filter((entry) => {
+      if (countLeft(games, entry) === 0) return false;
+      const canReach = (other: NflStandingEntry) =>
+        other !== entry && getMost(other) >= getMost(entry);
+      return !division.some(canReach) || divisions.flat().filter(canReach).length < WILD_CARDS;
+    })
+  );
+};
+
+const getConferenceDivisions = (
+  conference: 'AFC' | 'NFC',
+  divisionStandings: Record<string, NflStandingEntry[]>
+): NflStandingEntry[][] =>
+  Object.entries(divisionStandings)
+    .filter(([division]) => division.startsWith(conference))
+    .map(([, entries]) => entries);
+
+const formatInByWinningOut = (
+  conference: 'AFC' | 'NFC',
+  divisionStandings: Record<string, NflStandingEntry[]>,
+  games: NflGame[]
+): string => {
+  const sure = getInByWinningOut(getConferenceDivisions(conference, divisionStandings), games);
+  return `${conference}: ${sure.map((e) => e.displayName).join(', ') || 'nobody yet'}`;
+};
+
 const formatEliminated = (
   conference: 'AFC' | 'NFC',
   seeds: NflStandingEntry[],
   divisionStandings: Record<string, NflStandingEntry[]>,
   games: NflGame[]
 ): string => {
-  const divisions = Object.entries(divisionStandings)
-    .filter(([division]) => division.startsWith(conference))
-    .map(([, entries]) => entries);
+  const divisions = getConferenceDivisions(conference, divisionStandings);
   const isOver = games.every((g) => g.completed);
   const seeded = seeds.map((e) => e.teamId);
   const out = isOver
@@ -160,19 +189,6 @@ const formatSchedules = (games: NflGame[], seeds: NflStandingEntry[]): string =>
     .join('\n');
 };
 
-const findInByWinningOut = (games: NflGame[], season: number): string[] =>
-  NFL_TEAMS.filter((team) => {
-    const left = games.filter(
-      (g) => !g.completed && [g.home.teamId, g.away.teamId].includes(team.espnId)
-    );
-    if (left.length === 0) return false;
-    const overrides = Object.fromEntries(
-      left.map((g) => [g.id, calculateDefaultScores(g, team.espnId)])
-    );
-    const { bracket } = runNflSimulation(games, season, overrides);
-    return [...bracket.afc, ...bracket.nfc].some((e) => e.teamId === team.espnId);
-  }).map((team) => team.displayName);
-
 export const formatNflContext = (games: NflGame[], season: number): string => {
   const played = games.filter((g) => g.completed);
   const { bracket, divisionStandings, tieLogs } = runNflSimulation(played, season);
@@ -191,6 +207,9 @@ export const formatNflContext = (games: NflGame[], season: number): string => {
           `AFC:\n${formatSeeds(bracket.afc, races)}`,
           `NFC:\n${formatSeeds(bracket.nfc, races)}`,
           `Eliminated from the playoffs for certain, on record:\n${formatEliminated('AFC', bracket.afc, divisionStandings, games)}\n${formatEliminated('NFC', bracket.nfc, divisionStandings, games)}`,
+          isOver
+            ? ''
+            : `In the playoffs for certain if they win every game they have left, whatever the other results, on record:\n${formatInByWinningOut('AFC', divisionStandings, games)}\n${formatInByWinningOut('NFC', divisionStandings, games)}`,
           formatSchedules(games, [...bracket.afc, ...bracket.nfc]),
           `Division standings:\n${Object.entries(divisionStandings)
             .map(([division, entries]) => formatDivision(division, entries, games))
@@ -215,9 +234,6 @@ export const formatNflContext = (games: NflGame[], season: number): string => {
       ? `Next games:\n${formatWeeks(next, (g) => `${g.away.abbrev} at ${g.home.abbrev}`)}`
       : '',
     formatLatestGames(games, getSideName),
-    isOver
-      ? ''
-      : `In the playoffs if they win every game left, with the favorites winning the others: ${findInByWinningOut(games, season).join(', ') || 'nobody'}.`,
     isOver
       ? 'Every regular season game has been played.'
       : `Projected final seeds if the favorite wins every game left${live.length > 0 ? ', and the team ahead now wins each game being played, or the favorite when it is level' : ''}. A projection, not a result:\n${formatForecast('AFC', projected.afc)}\n${formatForecast('NFC', projected.nfc)}`,
