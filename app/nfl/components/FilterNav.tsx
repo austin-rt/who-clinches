@@ -168,7 +168,7 @@ const FilterNav = ({ scope }: { scope: FilterScope }) => {
   }, [suggestions]);
 
   const getPlaceholder = (s: FilterScope): string => {
-    if (s.level === 'league') return 'Search conferences, divisions, or teams...';
+    if (s.level === 'league') return 'Conference, division or team...';
     if (s.level === 'conference') return 'Division or team...';
     if (s.level === 'division') return 'Search teams...';
     return '';
