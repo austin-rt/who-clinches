@@ -13,6 +13,18 @@ describe('withConnectionTimeouts', () => {
     ).toBe('postgresql://db.example.com/app?connect_timeout=15&sslmode=require&pool_timeout=20');
   });
 
+  it('keeps a longer wait set in the address', () => {
+    expect(
+      withConnectionTimeouts('postgresql://db.example.com/app?connect_timeout=30&pool_timeout=45')
+    ).toBe('postgresql://db.example.com/app?connect_timeout=30&pool_timeout=45');
+  });
+
+  it('keeps a wait of 0, which sets no limit', () => {
+    expect(
+      withConnectionTimeouts('postgresql://db.example.com/app?connect_timeout=0&pool_timeout=0')
+    ).toBe('postgresql://db.example.com/app?connect_timeout=0&pool_timeout=0');
+  });
+
   it('gives no address when none is set', () => {
     expect(withConnectionTimeouts(undefined)).toBeUndefined();
   });
