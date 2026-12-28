@@ -157,16 +157,30 @@ describe('the latest day of games', () => {
     completed: false,
   });
 
+  const mondayMorning = new Date('2026-12-28T15:00:00Z');
+
   it('lists the games of the last Eastern day with a finished game, latest kickoff first', () => {
-    expect(formatLatestGames([saturday, sundayAfternoon, sundayNight, mondayNight], getName)).toBe(
+    const later = new Date('2026-12-31T15:00:00Z');
+    expect(
+      formatLatestGames([saturday, sundayAfternoon, sundayNight, mondayNight], getName, later)
+    ).toBe(
       'The latest day of games, Sunday, December 27, latest kickoff first:\n' +
         'Georgia beat Alabama 30-24 (kicked off 8:20 PM Eastern)\n' +
         'Oklahoma beat Alabama 34-0 (kicked off 1:00 PM Eastern)'
     );
   });
 
+  it.each([
+    ['yesterday', mondayMorning],
+    ['today', new Date('2026-12-28T03:00:00Z')],
+  ])('says the latest day was %s', (when, now) => {
+    expect(formatLatestGames([sundayNight], getName, now)).toMatch(
+      new RegExp(`^The latest day of games, Sunday, December 27 \\(${when}\\), `)
+    );
+  });
+
   it('is left out before any game is played', () => {
-    expect(formatLatestGames([mondayNight], getName)).toBe('');
+    expect(formatLatestGames([mondayNight], getName, mondayMorning)).toBe('');
   });
 
   it('reads today in Eastern time', () => {

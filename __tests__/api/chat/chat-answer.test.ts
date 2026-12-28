@@ -275,6 +275,21 @@ describe('POST /api/chat', () => {
     expect(jest.mocked(runConferenceSimulation).mock.calls[0][0].overrides).toEqual({ g1: score });
   });
 
+  it('tells the model the simulation does not decide the championship game', async () => {
+    loadGame({
+      completed: true,
+      home: { teamId: 'a', score: 7 },
+      away: { teamId: 'g', score: 28 },
+    });
+    mockAsk.mockResolvedValueOnce(callTool('simulate_scenario', '{"scenario":"home_wins"}'));
+
+    await ask('What if every home team wins?', 'sec');
+
+    expect(mockAsk.mock.calls[1][0].at(-1)?.content).toContain(
+      'The simulation sets who plays in the championship game, not who wins it.'
+    );
+  });
+
   it('scores a game left for a team that wins out the way the page does', async () => {
     loadGame({
       completed: false,

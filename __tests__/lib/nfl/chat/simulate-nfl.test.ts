@@ -9,6 +9,8 @@ jest.mock('@/lib/nfl/runNflSimulation', () => {
   return { ...actual, runNflSimulation: jest.fn(actual.runNflSimulation) };
 });
 
+const PLAYED_TOO = 'This changes the games already played as well as the games left.';
+
 const simulate = (scenario: NflScenario) => simulateNflScenario(scenario, NFL_SEASON, 2026);
 const pick = (winner: string, week?: number, home_team = 'Patriots', away_team = 'Bills') =>
   simulate({ scenario: 'custom', overrides: [{ home_team, away_team, winner, week }] });
@@ -71,20 +73,24 @@ describe('simulateNflScenario', () => {
       'home_wins',
       'If the home team wins every game of the season, the games already played included',
       'Miami Dolphins',
+      [PLAYED_TOO],
     ],
     [
       'away_wins',
       'If the away team wins every game of the season, the games already played included',
       'New England Patriots',
+      [PLAYED_TOO],
     ],
-    ['favorites_win', 'If the favorites win every game left', 'Buffalo Bills'],
+    ['favorites_win', 'If the favorites win every game left', 'Buffalo Bills', []],
     [
       'flip_results',
       'If every result so far is flipped and the favorites win the games left',
       'Miami Dolphins',
+      [],
     ],
-  ])('seeds both conferences for %s', (scenario, intro, first) => {
+  ])('seeds both conferences for %s', (scenario, intro, first, note) => {
     expect(simulate({ scenario }).split('\n')).toEqual([
+      ...note,
       expect.stringMatching(new RegExp(`^${intro}, the AFC seeds are: 1\\. ${first}`)),
       expect.stringMatching(new RegExp(`^${intro}, the NFC seeds are: `)),
     ]);

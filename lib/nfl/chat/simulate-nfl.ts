@@ -27,29 +27,33 @@ const identifyTeam = (query = ''): NflTeamMeta | string => {
 const hasTeam = (game: NflGame, team: NflTeamMeta): boolean =>
   [game.home.teamId, game.away.teamId].includes(team.espnId);
 
-const WHOLE_SEASON: Record<string, { label: string; pick: (game: NflGame) => NflOverride | null }> =
-  {
-    home_wins: {
-      label: 'the home team wins every game of the season, the games already played included',
-      pick: (game) => calculateDefaultScores(game, game.home.teamId),
+const WHOLE_SEASON: Record<
+  string,
+  { label: string; pick: (game: NflGame) => NflOverride | null; changesPlayed?: boolean }
+> = {
+  home_wins: {
+    label: 'the home team wins every game of the season, the games already played included',
+    pick: (game) => calculateDefaultScores(game, game.home.teamId),
+    changesPlayed: true,
+  },
+  away_wins: {
+    label: 'the away team wins every game of the season, the games already played included',
+    pick: (game) => calculateDefaultScores(game, game.away.teamId),
+    changesPlayed: true,
+  },
+  favorites_win: { label: 'the favorites win every game left', pick: () => null },
+  flip_results: {
+    label: 'every result so far is flipped and the favorites win the games left',
+    pick: (game) => {
+      const { completed, home, away } = game;
+      if (!completed || home.score === away.score) return null;
+      return calculateDefaultScores(
+        game,
+        (home.score ?? 0) < (away.score ?? 0) ? home.teamId : away.teamId
+      );
     },
-    away_wins: {
-      label: 'the away team wins every game of the season, the games already played included',
-      pick: (game) => calculateDefaultScores(game, game.away.teamId),
-    },
-    favorites_win: { label: 'the favorites win every game left', pick: () => null },
-    flip_results: {
-      label: 'every result so far is flipped and the favorites win the games left',
-      pick: (game) => {
-        const { completed, home, away } = game;
-        if (!completed || home.score === away.score) return null;
-        return calculateDefaultScores(
-          game,
-          (home.score ?? 0) < (away.score ?? 0) ? home.teamId : away.teamId
-        );
-      },
-    },
-  };
+  },
+};
 
 const formatBrackets = (intro: string, { afc, nfc }: NflSimulateResponse['bracket']): string =>
   `${intro}, the AFC seeds are: ${formatProjection(afc)}\n${intro}, the NFC seeds are: ${formatProjection(nfc)}`;
@@ -107,13 +111,16 @@ export const simulateNflScenario = (
   }
 
   if (scenario && scenario in WHOLE_SEASON) {
-    const { label, pick } = WHOLE_SEASON[scenario];
+    const { label, pick, changesPlayed } = WHOLE_SEASON[scenario];
     for (const game of games) {
       const override = pick(game);
       if (override) overrides[game.id] = override;
     }
     const { bracket } = runNflSimulation(games, season, overrides);
-    return formatBrackets(`If ${label}`, bracket);
+    const reach = changesPlayed
+      ? 'This changes the games already played as well as the games left.\n'
+      : '';
+    return reach + formatBrackets(`If ${label}`, bracket);
   }
 
   if (Object.keys(overrides).length === 0) {

@@ -284,7 +284,8 @@ const executeSimulateTool = async (
     const champ2 = teamMap.get(simResult.championship[1])?.shortDisplayName ?? '?';
 
     resultParts.push(
-      `CHAMPIONSHIP GAME: ${champ1} vs ${champ2}\n\n` +
+      `CHAMPIONSHIP GAME: ${champ1} vs ${champ2}\n` +
+        'The simulation sets who plays in the championship game, not who wins it.\n\n' +
         `Full ${conf.toUpperCase()} standings (${presetLabel || `${totalResolved} games overridden`}):\n${standingsLines.join('\n')}`
     );
   }

@@ -116,8 +116,8 @@ export const formatSchedulesLeft = (
 
 const SITE_TIME_ZONE = 'America/New_York';
 
-const getGameDay = (game: Game): string =>
-  new Date(game.date).toLocaleDateString('en-US', {
+const getGameDay = ({ date }: Pick<Game, 'date'>): string =>
+  new Date(date).toLocaleDateString('en-US', {
     timeZone: SITE_TIME_ZONE,
     weekday: 'long',
     month: 'long',
@@ -131,16 +131,22 @@ const getKickoffTime = (game: Game): string =>
     minute: '2-digit',
   });
 
-export const formatLatestGames = (games: Game[], getName: GetName): string => {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const formatLatestGames = (games: Game[], getName: GetName, now = new Date()): string => {
   const played = games
     .filter((g) => g.completed)
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
   if (played.length === 0) return '';
   const day = getGameDay(played[0]);
+  const daysAgo = [0, 1].find(
+    (back) => getGameDay({ date: new Date(now.getTime() - back * DAY_MS).toISOString() }) === day
+  );
   const lines = played
     .filter((g) => getGameDay(g) === day)
     .map((g) => `${formatResult(g, getName)} (kicked off ${getKickoffTime(g)} Eastern)`);
-  return `The latest day of games, ${day}, latest kickoff first:\n${lines.join('\n')}`;
+  const relative = daysAgo === undefined ? '' : ` (${['today', 'yesterday'][daysAgo]})`;
+  return `The latest day of games, ${day}${relative}, latest kickoff first:\n${lines.join('\n')}`;
 };
 
 export const formatToday = (now: Date): string =>
