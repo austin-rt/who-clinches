@@ -251,7 +251,7 @@ export default function ChatCreditsPanel({
         <Stat label="Donations" value={creditStats.totalDonations} />
         <Stat label="Donation Total" value={`$${creditStats.totalDonationAmount.toFixed(2)}`} />
         {creditStats.restingProviders.map(({ name, until }) => (
-          <div key={name} className="bg-warning/10 rounded px-3 py-2 text-xs text-warning">
+          <div key={name} className="bg-warning/20 rounded px-3 py-2 text-xs text-base-content">
             {PROVIDER_NAMES[name]} resting until {shortDateTime(until)}
           </div>
         ))}

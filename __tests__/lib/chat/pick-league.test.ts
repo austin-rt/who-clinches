@@ -1,5 +1,20 @@
 import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
-import { pickLeague } from '@/lib/chat/pick-league';
+import { findWholeSeasonScenario, pickLeague } from '@/lib/chat/pick-league';
+
+describe('findWholeSeasonScenario', () => {
+  it.each([
+    ['What if the home team had won every game this season?', 'home_wins'],
+    ['What if all home teams win?', 'home_wins'],
+    ['What if every road team pulls the upset?', 'away_wins'],
+    ['What if every SEC result so far had gone the other way?', 'flip_results'],
+    ['What if we flip every result so far?', 'flip_results'],
+    ['What if there are no upsets all season?', 'favorites_win'],
+    ['What if the home team Alabama loses?', null],
+    ['What if every home team wins and every road team loses?', null],
+  ])('reads %s as %s', (message, expected) => {
+    expect(findWholeSeasonScenario(message)).toBe(expected);
+  });
+});
 
 const makeTeam = (
   id: number,

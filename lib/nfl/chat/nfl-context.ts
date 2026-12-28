@@ -189,7 +189,22 @@ const formatSchedules = (games: NflGame[], seeds: NflStandingEntry[]): string =>
     .join('\n');
 };
 
-export const formatNflContext = (games: NflGame[], season: number): string => {
+const formatAskedTeams = (
+  question: string,
+  games: NflGame[],
+  entries: NflStandingEntry[]
+): string =>
+  NFL_TEAMS.filter(({ name, displayName }) =>
+    new RegExp(`\\b(${name}|${displayName})\\b`, 'i').test(question)
+  )
+    .map(({ espnId, displayName }) => {
+      const entry = entries.find((e) => e.teamId === espnId);
+      const record = entry ? ` ${formatRecord(entry.record)}.` : '';
+      return `Asked about the ${displayName}:${record} Last game: ${formatLastGame(games, espnId, getSideName)}. ${formatGamesLeft(games, espnId, getSideName)}.`;
+    })
+    .join('\n');
+
+export const formatNflContext = (games: NflGame[], season: number, question = ''): string => {
   const played = games.filter((g) => g.completed);
   const { bracket, divisionStandings, tieLogs } = runNflSimulation(played, season);
   const races = Object.values(divisionStandings).map((entries) => getRace(entries, games));
@@ -221,6 +236,7 @@ export const formatNflContext = (games: NflGame[], season: number): string => {
       : [`No game of the NFL ${season} season has been played yet, so nobody leads.`];
 
   return [
+    formatAskedTeams(question, games, Object.values(divisionStandings).flat()),
     ...standings,
     live.length > 0
       ? `Being played now, not final:\n${live.map((g) => formatLiveGame(g, getSideName)).join('\n')}`
@@ -247,10 +263,10 @@ export const loadNflSeason = async (): Promise<{ games: NflGame[]; season: numbe
   return { games: reshapeEspnGames(await getAllSeasonGames(season), season), season };
 };
 
-export const loadNflContext = async (): Promise<string> => {
+export const loadNflContext = async (question = ''): Promise<string> => {
   try {
     const { games, season } = await loadNflSeason();
-    return formatNflContext(games, season);
+    return formatNflContext(games, season, question);
   } catch (error) {
     await logError(error, { action: 'chat-load-nfl' });
     return 'The NFL games and standings could not be loaded. Say so if the question needs them.';

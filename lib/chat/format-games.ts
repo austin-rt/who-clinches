@@ -21,8 +21,9 @@ const isPlaying = (game: Game, teamId: string): boolean =>
 
 const describeOpponent = (game: Game, teamId: string, getName: GetName): string => {
   const isHome = game.home.teamId === teamId;
-  const site = isHome ? 'home' : 'away';
-  return `${getName(isHome ? game.away : game.home)} (week ${game.week}, ${game.neutralSite ? 'neutral site' : site})`;
+  const opponent = getName(isHome ? game.away : game.home);
+  if (game.neutralSite) return `against ${opponent} at a neutral site (week ${game.week})`;
+  return `${isHome ? 'at home against' : 'away at'} ${opponent} (week ${game.week})`;
 };
 
 const describePlace = (game: Game, getName: GetName): string => {

@@ -107,9 +107,19 @@ describe('formatNflContext', () => {
     });
   });
 
+  it.each([
+    [
+      'Who do the Bills have left?',
+      'Asked about the Buffalo Bills: 3-0. Last game: beat New York Jets 27-3 (week 3, at New York Jets). 1 left: at home against New England Patriots (week 5).',
+    ],
+    ['Who leads the AFC?', 'NFL 2026 playoff seeds'],
+  ])('starts with the teams %s names', (question, start) => {
+    expect(formatNflContext(NFL_SEASON, 2026, question).startsWith(start)).toBe(true);
+  });
+
   it('gives a team its records, last result and games left on one line', () => {
     expect(text).toContain(
-      '1. Buffalo Bills (BUF): 3-0 overall, 3-0 in the division, 3-0 in the conference. Last game: beat New York Jets 27-3 (week 3, at New York Jets). 1 left: New England Patriots (week 5, home).'
+      '1. Buffalo Bills (BUF): 3-0 overall, 3-0 in the division, 3-0 in the conference. Last game: beat New York Jets 27-3 (week 3, at New York Jets). 1 left: at home against New England Patriots (week 5).'
     );
   });
 

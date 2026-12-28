@@ -34,7 +34,13 @@ import {
   type ModelTool,
   type ToolCall,
 } from '@/lib/chat/free-models';
-import { ASKS_WHICH_TEAMS_CAN, pickLeague, type LeagueChoice } from '@/lib/chat/pick-league';
+import {
+  ASKS_WHICH_TEAMS_CAN,
+  askWhichTeam,
+  findWholeSeasonScenario,
+  pickLeague,
+  type LeagueChoice,
+} from '@/lib/chat/pick-league';
 import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
 import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
@@ -281,6 +287,15 @@ const executeSimulateTool = async (
       return `${s.rank}. ${team?.shortDisplayName ?? s.displayName} (${s.confRecord.wins}-${s.confRecord.losses})`;
     });
 
+    const records = new Set(
+      simResult.standings.map((s) => `${s.confRecord.wins}-${s.confRecord.losses}`)
+    );
+    if (records.size === 1) {
+      standingsLines.push(
+        `All ${simResult.standings.length} teams finish ${[...records][0]} in the conference.`
+      );
+    }
+
     const champ1 = teamMap.get(simResult.championship[0])?.shortDisplayName ?? '?';
     const champ2 = teamMap.get(simResult.championship[1])?.shortDisplayName ?? '?';
 
@@ -323,13 +338,7 @@ const getStandings = async (league: unknown): Promise<string> => {
   return data ? formatConferenceContext(data) : 'That conference could not be loaded.';
 };
 
-const describeSubject = ({ conf, wantsNfl, teams, couldBe }: LeagueChoice): string => {
-  if (couldBe.length > 0) {
-    return (
-      `The user may be referring to one of these teams: ${couldBe.join(', ')}. ` +
-      'Your whole answer is one short question asking which team they mean.'
-    );
-  }
+const describeSubject = ({ conf, wantsNfl, teams }: LeagueChoice): string => {
   if (teams.length > 0) {
     return `College teams the user means: ${teams.map((t) => t.school).join(', ')}. Use the school name in every lookup and simulation.`;
   }
@@ -475,7 +484,7 @@ export const POST = async (request: NextRequest) => {
 
     if (wantsNfl) {
       const [nflContext, ragChunks] = await Promise.all([
-        loadNflContext(),
+        loadNflContext(message),
         runtimeConfig.ragOn ? retrieveRelevantChunks(message, 'NFL') : Promise.resolve([]),
       ]);
       contextParts.push(nflContext);
@@ -752,12 +761,12 @@ export const POST = async (request: NextRequest) => {
 
     const tools: ModelTool[] = [standingsTool, cfbdLookupTool, espnNflLookupTool];
     if (graphqlToolEnabled) tools.unshift(cfbdGraphqlTool);
-    const isClear = couldBe.length === 0;
-    if (isClear && wantsNfl) tools.unshift(simulateNflTool);
-    if (isClear && conf && confData) tools.unshift(simulateTool);
+    if (wantsNfl) tools.unshift(simulateNflTool);
+    if (conf && confData) tools.unshift(simulateTool);
     const whatIfTool = conf ? simulateTool : simulateNflTool;
     const mustSimulate =
       WHAT_IF.test(message) && !ASKS_WHICH_TEAMS_CAN.test(message) && tools.includes(whatIfTool);
+    const wholeSeason = mustSimulate ? findWholeSeasonScenario(message) : null;
 
     const systemWithCatalog =
       systemPrompt +
@@ -788,6 +797,7 @@ export const POST = async (request: NextRequest) => {
       } catch {
         return 'The arguments were not valid JSON. Call the tool again with valid JSON.';
       }
+      if (wholeSeason && name.startsWith('simulate_')) input = { scenario: wholeSeason };
 
       let result = 'Unknown tool';
       if (name === 'simulate_scenario' && confData && conf) {
@@ -826,6 +836,7 @@ export const POST = async (request: NextRequest) => {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
 
         const answer = async (): Promise<string> => {
+          if (couldBe.length > 0) return askWhichTeam(couldBe);
           for (let round = 0; ; round++) {
             const reply = await askFreeModel(
               messages,

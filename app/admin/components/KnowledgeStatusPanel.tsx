@@ -48,8 +48,8 @@ export default function KnowledgeStatusPanel({
   return (
     <>
       <Divider className="my-4" />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="font-medium">Chat</h3>
+      <h3 className="mb-2 font-medium">Chat</h3>
+      <div className="mb-3 flex flex-wrap gap-2">
         <KeyBadge name="NVIDIA" configured={knowledgeStatus.apiKeys.nvidia.configured} />
         <KeyBadge name="Cloudflare" configured={knowledgeStatus.apiKeys.cloudflare.configured} />
       </div>

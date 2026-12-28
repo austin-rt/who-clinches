@@ -94,16 +94,16 @@ describe('the games a team has left', () => {
   const next = makeGame(['a', null], ['o', null], { week: 6, completed: false });
 
   it.each([
-    ['an away game', 'a', false, '1 left: Oklahoma (week 6, away)'],
-    ['a home game', 'o', false, '1 left: Alabama (week 6, home)'],
-    ['a neutral site', 'o', true, '1 left: Alabama (week 6, neutral site)'],
+    ['an away game', 'a', false, '1 left: away at Oklahoma (week 6)'],
+    ['a home game', 'o', false, '1 left: at home against Alabama (week 6)'],
+    ['a neutral site', 'o', true, '1 left: against Alabama at a neutral site (week 6)'],
   ])('lists %s with its week', (_name, teamId, neutralSite, expected) => {
     expect(formatGamesLeft([homeLoss, { ...next, neutralSite }], teamId, getName)).toBe(expected);
   });
 
   it('counts a game being played apart from them', () => {
     expect(formatGamesLeft([live, next], 'a', getName)).toBe(
-      'Right now Alabama lead Georgia 20-6 and are still playing (week 5, at Alabama). 1 left after that: Oklahoma (week 6, away)'
+      'Right now Alabama lead Georgia 20-6 and are still playing (week 5, at Alabama). 1 left after that: away at Oklahoma (week 6)'
     );
   });
 

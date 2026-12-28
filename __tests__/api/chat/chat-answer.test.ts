@@ -217,7 +217,6 @@ describe('POST /api/chat', () => {
     ['What if Alabama and the Bills lose?', 'sec', 'simulate_scenario'],
     ['Who leads?', 'sec', undefined],
     ['Which teams are in if they win out?', 'sec', undefined],
-    ['What if New York loses?', 'NFL', undefined],
     ['What if Yale beats Harvard?', undefined, undefined],
   ])('makes the model run the simulator for %s', async (message, page, tool) => {
     await ask(message, page);
@@ -263,6 +262,7 @@ describe('POST /api/chat', () => {
     ['flip_results', { homeScore: 29, awayScore: 28 }],
     ['away_wins', { homeScore: 7, awayScore: 28 }],
   ])('scores the games of %s the way the page does', async (scenario, score) => {
+    const question = 'What if the season went like that?';
     loadGame({
       completed: true,
       home: { teamId: 'a', score: 7 },
@@ -270,9 +270,51 @@ describe('POST /api/chat', () => {
     });
     mockAsk.mockResolvedValueOnce(callTool('simulate_scenario', `{"scenario":"${scenario}"}`));
 
-    await ask('What if every home team wins?', 'sec');
+    await ask(question, 'sec');
 
     expect(jest.mocked(runConferenceSimulation).mock.calls[0][0].overrides).toEqual({ g1: score });
+  });
+
+  it.each([
+    ['every team on one record', ['4-4', '4-4'], true],
+    ['teams on different records', ['5-3', '3-5'], false],
+  ])('says so when the simulation leaves %s', async (_name, records, expected) => {
+    loadGame({
+      completed: true,
+      home: { teamId: 'a', score: 7 },
+      away: { teamId: 'g', score: 28 },
+    });
+    jest.mocked(runConferenceSimulation).mockResolvedValueOnce({
+      standings: records.map((record, i) => {
+        const [wins, losses] = record.split('-').map(Number);
+        return { teamId: `t${i}`, rank: i + 1, displayName: `T${i}`, confRecord: { wins, losses } };
+      }),
+      championship: [],
+    } as unknown as Awaited<ReturnType<typeof runConferenceSimulation>>);
+    mockAsk.mockResolvedValueOnce(callTool('simulate_scenario', '{"scenario":"home_wins"}'));
+
+    await ask('What if every home team wins?', 'sec');
+
+    expect(
+      String(mockAsk.mock.calls[1][0].at(-1)?.content).includes(
+        `All 2 teams finish ${records[0]} in the conference.`
+      )
+    ).toBe(expected);
+  });
+
+  it('runs the scenario the question names, whatever the model asks for', async () => {
+    loadGame({
+      completed: true,
+      home: { teamId: 'a', score: 7 },
+      away: { teamId: 'g', score: 28 },
+    });
+    mockAsk.mockResolvedValueOnce(callTool('simulate_scenario', '{"scenario":"away_wins"}'));
+
+    await ask('What if the home team had won every game this season?', 'sec');
+
+    expect(jest.mocked(runConferenceSimulation).mock.calls[0][0].overrides).toEqual({
+      g1: { homeScore: 29, awayScore: 28 },
+    });
   });
 
   it('tells the model the simulation does not decide the championship game', async () => {
@@ -495,23 +537,32 @@ describe('POST /api/chat', () => {
       jest.mocked(getTeamMatcher).mockResolvedValue(createTeamMatcher(tigers));
     });
 
-    it('asks which team is meant', async () => {
-      await ask('Did the Tigers win?', 'mac');
+    it.each([
+      [
+        'Did the Tigers win?',
+        'mac',
+        'Which team do you mean: LSU (SEC), Clemson (ACC) or Auburn (SEC)?',
+      ],
+      ['What if the Tigers win out?', 'sec', 'Which team do you mean: LSU (SEC) or Auburn (SEC)?'],
+      [
+        'What if New York loses?',
+        'NFL',
+        'Which team do you mean: New York Giants or New York Jets?',
+      ],
+    ])('asks which team is meant for %s, with no model asked', async (message, page, question) => {
+      const events = await ask(message, page);
 
-      expect(getQuestionSent()).toContain(
-        'The user may be referring to one of these teams: LSU (SEC), Clemson (ACC), Auburn (SEC). Your whole answer is one short question asking which team they mean.'
-      );
+      expect([events[0], mockAsk.mock.calls.length]).toEqual([
+        { type: 'delta', text: question },
+        0,
+      ]);
     });
 
-    it.each([
-      ['What if the Tigers win out?', 'sec', []],
-      ['What if New York loses?', 'NFL', []],
-      ['What if Clemson wins out?', 'acc', ['simulate_scenario']],
-    ])('offers the simulator once it knows which for %s', async (message, page, expected) => {
-      await ask(message, page);
+    it('offers the simulator once it knows which', async () => {
+      await ask('What if Clemson wins out?', 'acc');
 
       const offered = mockAsk.mock.calls[0][1].map(({ name }) => name);
-      expect(offered.filter((name) => name.startsWith('simulate'))).toEqual(expected);
+      expect(offered.filter((name) => name.startsWith('simulate'))).toEqual(['simulate_scenario']);
     });
 
     it('tells the model which one the page has', async () => {
@@ -528,7 +579,7 @@ describe('POST /api/chat', () => {
         )
       );
 
-      await ask('How would the Tigers do?', 'sec');
+      await ask('How would that game go?', 'sec');
 
       expect(mockAsk.mock.calls[1][0].at(-1)?.content).toContain(
         '"Tigers" could be LSU or Auburn. Ask the user'
@@ -544,7 +595,7 @@ describe('POST /api/chat', () => {
         callTool('simulate_scenario', '{"scenario":"team_wins_out","team":"Tigers"}')
       );
 
-      await ask('How would the Tigers do?', page);
+      await ask('How would that game go?', page);
 
       expect(mockAsk.mock.calls[1][0].at(-1)?.content).toContain(result);
     });

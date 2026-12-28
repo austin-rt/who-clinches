@@ -21,6 +21,27 @@ export interface LeagueChoice {
 
 export const ASKS_WHICH_TEAMS_CAN =
   /(?<!\bother )\bteams\b(?!.*\bthem\b|.*\bthey\b.*\bif they\b|.*\b(need to|have to|must)\b(?!.*\band\b.*\bif they\b).*\bif they\b).*\bif they (win|beat|lose)\b/i;
+const WHOLE_SEASON_SCENARIOS: Array<[string, RegExp]> = [
+  ['home_wins', /\b(all|every)\b.*\bhome (team|side)s?\b|\bhome (team|side)s?\b.*\b(all|every)\b/i],
+  [
+    'away_wins',
+    /\b(all|every)\b.*\b(road|away|visiting) (team|side)s?\b|\b(road|away|visiting) (team|side)s?\b.*\b(all|every)\b/i,
+  ],
+  [
+    'flip_results',
+    /\b(all|every)\b.*\b(flip(ped)?|reversed?|(gone|went|go) the other way)\b|\b(flip(ped)?|reverse[sd]?)\b.*\b(all|every)\b/i,
+  ],
+  ['favorites_win', /\bno upsets?\b|\bchalk\b/i],
+];
+
+export const askWhichTeam = (couldBe: string[]): string =>
+  `Which team do you mean: ${couldBe.slice(0, -1).join(', ')} or ${couldBe.at(-1)}?`;
+
+export const findWholeSeasonScenario = (message: string): string | null => {
+  const found = WHOLE_SEASON_SCENARIOS.filter(([, pattern]) => pattern.test(message));
+  return found.length === 1 ? found[0][0] : null;
+};
+
 const REFERS_BACK = /\b(they|them|their|theirs|that team|this team)\b/i;
 const NAMES_ITS_OWN_TEAMS =
   /\b(who|nobody|no one|(any|every)(one|body)|teams|(each|every|any|which|what) team)\b.*\b(they|their|theirs)\b/i;
