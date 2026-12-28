@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -70,6 +70,7 @@ const NavLink = ({ href, className, children }: NavLinkProps) => {
 const NavMenu = ({ name, isNonProd, isActive, className, children }: NavMenuProps) => {
   const hoverable = useHoverable();
   const [closed, setClosed] = useState(false);
+  const buttonRef = useRef<HTMLLabelElement>(null);
 
   const reopen = () => setClosed(false);
 
@@ -77,6 +78,12 @@ const NavMenu = ({ name, isNonProd, isActive, className, children }: NavMenuProp
     const link = (e.target as HTMLElement).closest('a');
     if (!link) return;
     link.blur();
+    setClosed(true);
+  };
+
+  const closeOnEscape = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    buttonRef.current?.focus();
     setClosed(true);
   };
 
@@ -88,8 +95,10 @@ const NavMenu = ({ name, isNonProd, isActive, className, children }: NavMenuProp
         closed && 'dropdown-close'
       )}
       onPointerEnter={reopen}
+      onKeyDown={closeOnEscape}
     >
       <label
+        ref={buttonRef}
         data-testid={`nav-${name}`}
         tabIndex={0}
         onFocus={reopen}

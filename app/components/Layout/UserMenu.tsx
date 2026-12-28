@@ -88,8 +88,17 @@ const UserMenu = ({ isNonProd }: { isNonProd: boolean }) => {
     const close = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) closeMenu();
     };
+    const closeOnEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      closeMenu();
+      menuRef.current?.querySelector('button')?.focus();
+    };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
   }, [open]);
 
   const toggleMenu = () => (open ? closeMenu() : setOpen(true));

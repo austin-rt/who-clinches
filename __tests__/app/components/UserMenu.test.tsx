@@ -80,6 +80,16 @@ describe('UserMenu', () => {
     expect(screen.queryByText('Sign out')).not.toBeInTheDocument();
   });
 
+  it('closes on Escape and gives the focus back to its button', () => {
+    renderWithStore();
+    fireEvent.click(screen.getByTestId('sign-in-btn'));
+
+    fireEvent.keyDown(screen.getByTestId('sign-in-email-input'), { key: 'Escape' });
+
+    expect(screen.queryByTestId('sign-in-popover')).not.toBeInTheDocument();
+    expect(screen.getByTestId('sign-in-btn')).toHaveFocus();
+  });
+
   it('disables submit when email input is empty', () => {
     renderWithStore();
     fireEvent.click(screen.getByLabelText('Sign in'));

@@ -54,6 +54,21 @@ test.describe('with a mouse', () => {
       await page.waitForURL(`**${firstPath}`);
       await expect(menu).toBeHidden();
     });
+
+    test(`Escape closes the ${name} menu and Tab goes past its entries`, async ({ page }) => {
+      await page.goto(START, { waitUntil: 'load' });
+      const menu = page.getByTestId(`nav-menu-${name}`);
+      await page.getByTestId(`nav-${name}`).focus();
+      await page.keyboard.press('Tab');
+      await expect(menu).toBeVisible();
+
+      await page.keyboard.press('Escape');
+
+      await expect(menu).toBeHidden();
+      await expect(page.getByTestId(`nav-${name}`)).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(menu.locator(':focus')).toHaveCount(0);
+    });
   }
 });
 
