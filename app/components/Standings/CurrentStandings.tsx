@@ -23,7 +23,10 @@ const CurrentStandings = ({ isOpen }: CurrentStandingsProps) => {
   const sport = isValid ? (sportParam as SportSlug) : null;
   const conf = isValid ? (confParam as CFBConferenceAbbreviation) : null;
 
-  const { data, isLoading, refetch } = useGetSeasonGameDataQuery(
+  const isInSeason = useAppSelector((state) => state.app.isInSeason);
+  const isSeasonUnknown = isInSeason !== null && season === null;
+
+  const { data, isLoading, isError, isUninitialized, refetch } = useGetSeasonGameDataQuery(
     {
       sport: sport!,
       conf: conf!,
@@ -36,10 +39,10 @@ const CurrentStandings = ({ isOpen }: CurrentStandingsProps) => {
   );
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isUninitialized) {
       void refetch();
     }
-  }, [isOpen, refetch]);
+  }, [isOpen, isUninitialized, refetch]);
 
   const sortedStandings = useMemo((): TeamMetadata[] => {
     if (!data?.teams) return [];
@@ -90,6 +93,14 @@ const CurrentStandings = ({ isOpen }: CurrentStandingsProps) => {
 
   if (!isValid || !sport || !conf) {
     return null;
+  }
+
+  if (isSeasonUnknown || (isError && !data)) {
+    return (
+      <p data-testid="standings-error" className="py-4 text-center text-sm text-error">
+        Error loading standings
+      </p>
+    );
   }
 
   return (
