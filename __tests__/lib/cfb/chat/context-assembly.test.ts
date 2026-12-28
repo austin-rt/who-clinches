@@ -121,26 +121,43 @@ describe('formatConferenceContext', () => {
     });
   });
 
-  it('names a team out of its division, whatever the other division does', async () => {
-    const [madison, state, troy, arkansas] = [
-      { id: 1, school: 'James Madison', division: 'East' },
-      { id: 2, school: 'Georgia State', division: 'East' },
-      { id: 3, school: 'Troy', division: 'West' },
-      { id: 4, school: 'Arkansas State', division: 'West' },
-    ].map((team) => createMockTeam({ ...team, abbreviation: `T${team.id}` }));
-    jest.mocked(getTeams).mockResolvedValue({ SBC: [madison, state, troy, arkansas] });
-    jest
-      .mocked(getGames)
-      .mockResolvedValue([
-        makeGame(1, [madison, 20], [state, 10]),
-        makeGame(2, [state, 10], [madison, 20]),
-        makeGame(3, [troy, 20], [arkansas, 10]),
-        makeGame(4, [arkansas, null], [troy, null]),
-      ]);
+  it('says a conference has no divisions', async () => {
+    expect(await describeSeason(PLAYED)).toContain(
+      'The conference has no divisions. First in the standings: Alabama.'
+    );
+  });
 
-    const data = await tryLoadConferenceData('sunbelt');
+  describe('with divisions', () => {
+    let text: string;
 
-    expect(formatConferenceContext(data!)).toContain('for certain, on record: Georgia State.');
+    beforeEach(async () => {
+      const [madison, state, troy, arkansas] = [
+        { id: 1, school: 'James Madison', division: 'East' },
+        { id: 2, school: 'Georgia State', division: 'East' },
+        { id: 3, school: 'Troy', division: 'West' },
+        { id: 4, school: 'Arkansas State', division: 'West' },
+      ].map((team) => createMockTeam({ ...team, abbreviation: `T${team.id}` }));
+      jest.mocked(getTeams).mockResolvedValue({ SBC: [madison, state, troy, arkansas] });
+      jest
+        .mocked(getGames)
+        .mockResolvedValue([
+          makeGame(1, [madison, 20], [state, 10]),
+          makeGame(2, [state, 10], [madison, 20]),
+          makeGame(3, [troy, 20], [arkansas, 10]),
+          makeGame(4, [arkansas, null], [troy, null]),
+        ]);
+
+      const data = await tryLoadConferenceData('sunbelt');
+      text = formatConferenceContext(data!);
+    });
+
+    it('names a team out of its division, whatever the other division does', () => {
+      expect(text).toContain('for certain, on record: Georgia State.');
+    });
+
+    it('does not say there are none', () => {
+      expect(text).not.toContain('no divisions');
+    });
   });
 
   it('counts the race as over while only the championship game is left', async () => {
@@ -148,10 +165,46 @@ describe('formatConferenceContext', () => {
     expect(await describeSeason([...PLAYED, title])).toContain('The championship game is set, so');
   });
 
-  it('says the title race is over once the championship game is played', async () => {
-    const title = makeGame(15, [GEORGIA, 28], [ALABAMA, 7], { notes: 'SEC Championship' });
-    expect(await describeSeason([...PLAYED, title])).toContain(
-      'The championship game has been played, so the title race is over. Alabama, Georgia made that game, and these are eliminated from the conference title race: Auburn.'
+  describe('once the championship game is played', () => {
+    const title = makeGame(15, [AUBURN, 28], [ALABAMA, 7], { notes: 'SEC Championship' });
+
+    it('names the two teams that played it, not the two of the tiebreakers', async () => {
+      const text = await describeSeason([...PLAYED, title]);
+      expect([
+        text.includes(
+          'The championship game has been played, so the title race is over. Alabama, Auburn made that game, and these are eliminated from the conference title race: Georgia. No conference game is left'
+        ),
+        text.includes('The tiebreakers sen'),
+      ]).toEqual([true, false]);
+    });
+
+    it('says the tiebreakers sent the two teams when they are the ones that played', async () => {
+      const asRanked = makeGame(15, [GEORGIA, 28], [ALABAMA, 7], { notes: 'SEC Championship' });
+      expect(await describeSeason([...PLAYED, asRanked])).toContain(
+        'The tiebreakers sent Alabama and Georgia to the championship game.'
+      );
+    });
+
+    it('says the title race is over while another conference game is left', async () => {
+      const later = makeGame(16, [GEORGIA, null], [AUBURN, null], {
+        startDate: '2999-12-12T20:00:00Z',
+      });
+      expect(await describeSeason([...PLAYED, title, later])).toMatch(
+        /the title race is over\. Alabama, Auburn made that game, and these are eliminated from the conference title race: Georgia\.\n/
+      );
+    });
+  });
+
+  it('keeps the tiebreakers while the championship game has no teams yet', async () => {
+    const [north, south] = ['North winner', 'South winner'].map((school, i) =>
+      createMockTeam({ id: 900 + i, school })
+    );
+    const unset = makeGame(15, [north, null], [south, null], {
+      notes: 'SEC Championship',
+      startDate: '2999-12-06T20:00:00Z',
+    });
+    expect(await describeSeason([...PLAYED, unset])).toContain(
+      'The tiebreakers send Alabama and Georgia to the championship game'
     );
   });
 

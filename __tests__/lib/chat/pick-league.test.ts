@@ -144,6 +144,13 @@ describe('pickLeague', () => {
       ['New York Giants', 'New York Jets'],
     ],
     [
+      'nobody for the best a city can do',
+      'What is the best LA can do?',
+      'NFL',
+      [],
+      ['Los Angeles Rams', 'Los Angeles Chargers'],
+    ],
+    [
       'nobody for that city in short',
       'Is LA in? Can LA win?',
       'NFL',
@@ -235,6 +242,7 @@ describe('pickLeague', () => {
     'Which teams are in if they win out?',
     'Which teams are eliminated if they lose?',
     'Which teams need help if they win out?',
+    'Which teams must win this week and are out if they lose?',
   ])('leaves earlier questions out for "%s"', (message) => {
     expect(pick(message, 'sec', ['How is Michigan?'])).toEqual(['sec', false]);
   });

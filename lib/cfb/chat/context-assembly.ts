@@ -207,19 +207,37 @@ const getOutOfTitleRace = (standings: StandingEntry[], games: GameLean[]): Stand
   });
 };
 
-const formatTitleRace = ({ games, teams, standings, championship }: ConferenceData): string => {
+const findTitleGame = ({ games, teams }: ConferenceData): GameLean | undefined => {
+  const ids = teams.map((t) => t._id);
+  return games.find(
+    (g) =>
+      isRegularSeason(g) &&
+      g.conferenceGame &&
+      isChampionship(g) &&
+      ids.includes(g.home.teamId) &&
+      ids.includes(g.away.teamId)
+  );
+};
+
+const formatTitleRace = (data: ConferenceData): string => {
+  const { games, teams, standings, championship } = data;
   const names = new Map(teams.map((t) => [t._id, t.shortDisplayName]));
   const list = (ids: string[]) => ids.map((id) => names.get(id) ?? id).join(', ');
   const confGames = games.filter(
     (g) => isRegularSeason(g) && g.conferenceGame && !isChampionship(g)
   );
-  if (confGames.every((g) => g.completed)) {
-    const others = standings.map((s) => s.teamId).filter((id) => !championship.includes(id));
-    const isDecided = games.some((g) => g.completed && g.conferenceGame && isChampionship(g));
-    const race = isDecided
-      ? `has been played, so the title race is over. ${list(championship)} made that game, and`
+  const title = findTitleGame(data);
+  const isPlayedOut = confGames.every((g) => g.completed);
+  if (title?.completed || isPlayedOut) {
+    const finalists = title ? [title.home.teamId, title.away.teamId] : championship;
+    const others = standings.map((s) => s.teamId).filter((id) => !finalists.includes(id));
+    const race = title?.completed
+      ? `has been played, so the title race is over. ${list(finalists)} made that game, and`
       : 'is set, so';
-    return `The championship game ${race} these are eliminated from the conference title race: ${list(others)}. No conference game is left, so nobody has an easy or a hard schedule remaining.`;
+    const schedule = isPlayedOut
+      ? ' No conference game is left, so nobody has an easy or a hard schedule remaining.'
+      : '';
+    return `The championship game ${race} these are eliminated from the conference title race: ${list(others)}.${schedule}`;
   }
   const out = getOutOfTitleRace(standings, confGames).map((s) => s.teamId);
   const schedules = formatSchedulesLeft(
@@ -237,7 +255,8 @@ const formatTitleRace = ({ games, teams, standings, championship }: ConferenceDa
     .join('\n');
 };
 
-const formatStandings = ({ games, teams, standings, championship }: ConferenceData): string => {
+const formatStandings = (data: ConferenceData): string => {
+  const { games, teams, standings, championship } = data;
   const names = new Map(teams.map((t) => [t._id, t.shortDisplayName]));
   const getSideName = (side: GameLean['home']) => getName(names, side);
   const regular = games.filter(isRegularSeason);
@@ -254,17 +273,22 @@ const formatStandings = ({ games, teams, standings, championship }: ConferenceDa
     return `No conference game has been played yet, so nobody leads. The teams, in no order:\n${lines.join('\n')}`;
   }
   const [first, second] = championship.map((id) => names.get(id) ?? id);
+  const title = findTitleGame(data);
+  const isAsRanked =
+    !title || [title.home.teamId, title.away.teamId].every((id) => championship.includes(id));
   const matchup =
-    first && second
-      ? `\nThe tiebreakers send ${first} and ${second} to the championship game, as of the games played.`
+    first && second && isAsRanked
+      ? `\nThe tiebreakers ${title ? 'sent' : 'send'} ${first} and ${second} to the championship game${title ? '' : ', as of the games played'}.`
       : '';
   const firstPlace = standings
     .filter((s) => s.rank === 1)
     .map((s) => `${names.get(s.teamId) ?? s.displayName}${s.division ? ` (${s.division})` : ''}`);
-  return `First in the standings: ${firstPlace.join(', ')}. Winning or losing the championship game does not change the order.\n\nStandings from the games already played, ties broken with the official tiebreakers:\n${lines.join('\n')}${matchup}`;
+  const divisions = standings.some((s) => s.division) ? '' : 'The conference has no divisions. ';
+  return `${divisions}First in the standings: ${firstPlace.join(', ')}. Winning or losing the championship game does not change the order.\n\nStandings from the games already played, ties broken with the official tiebreakers:\n${lines.join('\n')}${matchup}`;
 };
 
-const formatGames = ({ games, teams }: ConferenceData): string => {
+const formatGames = (data: ConferenceData): string => {
+  const { games, teams } = data;
   const names = new Map(teams.map((t) => [t._id, t.shortDisplayName]));
   const getSideName = (side: GameLean['home']) => getName(names, side);
   const formatFixture = (g: GameLean) => `${getSideName(g.away)} at ${getSideName(g.home)}`;
@@ -274,7 +298,7 @@ const formatGames = ({ games, teams }: ConferenceData): string => {
     return 'No conference games have been scheduled yet for this season.';
   }
 
-  const title = regular.find((g) => g.conferenceGame && isChampionship(g));
+  const title = findTitleGame(data);
   const live = regular.filter((g) => g.state === 'in');
   const left = regular.filter((g) => !g.completed && g.state !== 'in' && g !== title);
   const next = left.filter((g) => g.week === left[0].week);

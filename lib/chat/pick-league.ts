@@ -20,7 +20,7 @@ export interface LeagueChoice {
 }
 
 export const ASKS_WHICH_TEAMS_CAN =
-  /(?<!\bother )\bteams\b(?!.*\bthem\b|.*\b(need to|have to|must|they)\b.*\bif they\b).*\bif they (win|beat|lose)\b/i;
+  /(?<!\bother )\bteams\b(?!.*\bthem\b|.*\bthey\b.*\bif they\b|.*\b(need to|have to|must)\b(?!.*\band\b).*\bif they\b).*\bif they (win|beat|lose)\b/i;
 const REFERS_BACK = /\b(they|them|their|theirs|that team|this team)\b/i;
 const NAMES_ITS_OWN_TEAMS =
   /\b(who|nobody|no one|(any|every)(one|body)|teams|(each|every|any|which|what) team)\b.*\b(they|their|theirs)\b/i;
@@ -99,8 +99,8 @@ const findSharedCities = (message: string, nflNames: ReturnType<typeof findNflNa
     const isSettled = teams.some((t) => toWords([t.name], 'i').test(message));
     const meansEach = toWords(
       [
-        `(both|either|which|any|best|better|worst|worse|the two) ${name}`,
-        `an? ${name} team`,
+        `(both|either|which|any|the two) ${name}`,
+        `(an?|best|better|worst|worse) ${name} team`,
         `${name} teams`,
       ],
       'i'
