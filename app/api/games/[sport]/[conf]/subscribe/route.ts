@@ -29,7 +29,7 @@ export const GET = async (
     return new Response(`Invalid sport: ${sportParam}`, { status: 400 });
   }
 
-  if (!isValidConference(confParam)) {
+  if (!isValidConference(confParam, sportParam)) {
     return new Response(`Invalid conference: ${confParam}`, { status: 400 });
   }
 

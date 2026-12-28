@@ -11,10 +11,17 @@ interface ResetButtonProps {
   games: GameLean[];
   hasSimulationResults?: boolean;
   onReset?: () => void;
+  size?: 'sm' | 'md';
   className?: string;
 }
 
-const ResetButton = ({ games, hasSimulationResults, onReset, className }: ResetButtonProps) => {
+const ResetButton = ({
+  games,
+  hasSimulationResults,
+  onReset,
+  size = 'sm',
+  className,
+}: ResetButtonProps) => {
   const dispatch = useAppDispatch();
   const picks = useAppSelector((state) => state.gamePicks.picks);
   const hasOverrides = games.some((game) => !isPickAtDefault(game, picks[game.id]));
@@ -32,7 +39,7 @@ const ResetButton = ({ games, hasSimulationResults, onReset, className }: ResetB
   return (
     <Button.Stroked
       data-testid="reset-button"
-      size="sm"
+      size={size}
       color="primary"
       onClick={handleClick}
       className={cn('text-xs', className)}

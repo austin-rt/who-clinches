@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/chat/route';
+import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
 import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/free-limits';
 
 const mockUpsert = jest.fn();
@@ -9,6 +10,9 @@ const mockModelFetch = jest.fn();
 const mockFindConfig = jest.fn();
 const mockEvalsha = jest.fn();
 const mockGetSeason = jest.fn();
+const mockGetMatcher = jest.fn();
+
+jest.mock('@/lib/cfb/helpers/team-index', () => ({ getTeamMatcher: () => mockGetMatcher() }));
 
 jest.mock('next/server', () => ({
   ...jest.requireActual<typeof import('next/server')>('next/server'),
@@ -63,6 +67,7 @@ describe('POST /api/chat with the free messages used up', () => {
       VERCEL_AUTOMATION_BYPASS_SECRET: TOKEN,
     };
     mockTake.mockResolvedValue([]);
+    mockGetMatcher.mockResolvedValue(createTeamMatcher([]));
     mockUpsert.mockResolvedValue({
       id: 'user-1',
       freeUsedInWindow: FREE_WINDOW_LIMIT,
@@ -132,7 +137,7 @@ describe('POST /api/chat with the free messages used up', () => {
     });
     mockTake.mockResolvedValue([{ freeUsedInWindow: 1, purchasedCredits: 0 }]);
     mockEvalsha.mockResolvedValue([1, FREE_WINDOW_LIMIT_PER_ADDRESS]);
-    mockGetSeason.mockRejectedValue(new Error('season unavailable'));
+    mockGetMatcher.mockRejectedValue(new Error('teams unavailable'));
 
     const response = await POST(makeRequest('', '203.0.113.5'));
 

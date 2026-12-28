@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Image from 'next/image';
+import TeamLogo from '@/app/components/Common/TeamLogo';
 import { HiChevronDown } from 'react-icons/hi2';
 import { NFL_DIVISIONS, type NflDivisionId } from '@/lib/nfl/constants';
 import type { NflSimulateResponse } from '@/lib/nfl/types';
@@ -56,12 +56,12 @@ const NflDivStandings = ({
                     <span className="text-base-content/40 w-4 text-center text-[10px]">
                       {i + 1}
                     </span>
-                    <Image
+                    <TeamLogo
                       src={entry.logo || nflTeamLogo(entry.abbrev)}
                       alt={entry.abbrev}
                       width={20}
                       height={20}
-                      className="h-5 w-5 object-contain"
+                      className="h-5 w-5"
                       unoptimized
                     />
                     <span className="text-base-content/80 flex-1 text-xs font-medium">

@@ -1,3 +1,5 @@
+import { getSeasonByDate } from '../../utils/getSeasonByDate';
+
 const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard';
 
 let cached: { value: number; at: number } | null = null;
@@ -21,6 +23,5 @@ export const getDefaultNflSeason = async (): Promise<number> => {
     // fall through
   }
 
-  const month = new Date().getMonth() + 1;
-  return month >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1;
+  return getSeasonByDate();
 };

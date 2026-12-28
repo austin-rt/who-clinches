@@ -48,7 +48,7 @@ const ConferencePage = () => {
     persistedSessions.some((s) => s.messages.length > 0) || chatHistory.length > 0;
   const geoTeam = useGeoTeam();
 
-  const isValid = isValidSport(sportParam) && isValidConference(confParam);
+  const isValid = isValidSport(sportParam) && isValidConference(confParam, sportParam);
   const sport = isValid ? (sportParam as SportSlug) : null;
   const conf = isValid ? (confParam as CFBConferenceAbbreviation) : null;
 
@@ -90,8 +90,8 @@ const ConferencePage = () => {
           </h1>
           <p data-testid="error-message" className="text-base-content/70 text-lg">
             {!isValidSport(sportParam)
-              ? `The sport &quot;${sportParam}&quot; is not supported.`
-              : `The conference &quot;${confParam}&quot; for sport &quot;${sportParam}&quot; is not supported.`}
+              ? `The sport "${sportParam}" is not supported.`
+              : `The conference "${confParam}" for sport "${sportParam}" is not supported.`}
           </p>
         </div>
       </div>
@@ -176,14 +176,15 @@ const ConferencePage = () => {
         />
       </div>
 
-      <GamesList onReset={handleReset} />
+      <GamesList />
 
       <div className="flex w-full flex-row justify-center gap-4 sm:w-auto sm:justify-between">
         <ResetButton
           games={games}
           hasSimulationResults={!!simulateResponse}
           onReset={handleReset}
-          className="w-1/2 sm:w-fit"
+          size="md"
+          className="w-[calc(50%-0.5rem)] sm:w-fit"
         />
         <SimulateButton
           games={games}

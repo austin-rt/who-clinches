@@ -102,17 +102,19 @@ export const POST = async (request: NextRequest) => {
       return NextResponse.json({ error: 'User not found' }, { status: 400 });
     }
 
+    const balance = Math.max(0, user.purchasedCredits);
+    const change = action === 'grant' ? credits : Math.min(credits, balance);
     const updated = await db.chatUser.update({
       where: { id: user.id },
       data: {
-        purchasedCredits: action === 'grant' ? { increment: credits } : { decrement: credits },
+        purchasedCredits: action === 'grant' ? { increment: change } : { decrement: change },
       },
     });
 
     return NextResponse.json({
       ok: true,
       action,
-      credits,
+      credits: change,
       newBalance: Math.max(0, updated.purchasedCredits),
     });
   }

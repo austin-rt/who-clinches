@@ -75,7 +75,7 @@ export const GET = async (
       );
     }
 
-    if (!isValidConference(confParam)) {
+    if (!isValidConference(confParam, sportParam)) {
       return NextResponse.json<ApiErrorResponse>(
         {
           error: `Unsupported conference: ${confParam}`,

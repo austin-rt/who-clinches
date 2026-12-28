@@ -42,7 +42,7 @@ const CfbConferenceGrid = () => (
                 width={120}
                 height={120}
                 unoptimized
-                className="h-auto max-h-full w-auto max-w-full object-contain"
+                className="conference-logo h-auto max-h-full w-auto max-w-full object-contain"
               />
             </div>
           ) : (

@@ -10,7 +10,7 @@ export const useInSeason = () => {
   useEffect(() => {
     if (isInSeason === null || season === null) {
       void fetch('/api/season-status')
-        .then((res) => res.json())
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`${res.status}`))))
         .then((data: { inSeason?: boolean; season?: number }) => {
           if (data.inSeason !== undefined) {
             dispatch(setIsInSeason(data.inSeason));
@@ -27,4 +27,3 @@ export const useInSeason = () => {
 
   return isInSeason;
 };
-

@@ -61,7 +61,7 @@ export default function AdminPage() {
   const [knowledgeStatus, setKnowledgeStatus] = useState<KnowledgeStatus | null>(null);
   const [creditStats, setCreditStats] = useState<CreditStats | null>(null);
   const [redisKeys, setRedisKeys] = useState<RedisKey[]>([]);
-  const [redisKeyCount, setRedisKeyCount] = useState(0);
+  const [redisKeysError, setRedisKeysError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [cascadeMessages, setCascadeMessages] = useState<string[]>([]);
@@ -120,12 +120,10 @@ export default function AdminPage() {
       const res = await adminFetch('/api/admin/redis-keys');
       if (!res) return;
       const data = await res.json();
-      if (data.keys) {
-        setRedisKeys(data.keys);
-        setRedisKeyCount(data.count);
-      }
+      setRedisKeys(data.keys ?? []);
+      setRedisKeysError(data.keys ? null : data.error);
     } catch {
-      /* Redis not available */
+      setRedisKeysError('The list of keys could not be read');
     }
   }, [adminFetch]);
 
@@ -204,7 +202,7 @@ export default function AdminPage() {
   const isPreview = config.environment === 'preview';
 
   return (
-    <div className="mx-auto space-y-6 px-8">
+    <div className="mx-auto space-y-6 px-4 sm:px-8">
       <h1 className="text-2xl font-bold">Admin Dashboard</h1>
 
       {actionMessage && (
@@ -409,7 +407,7 @@ export default function AdminPage() {
       <FeedbackPanel />
 
       <Card
-        title={`Redis Cache (${redisKeyCount} keys)`}
+        title={redisKeysError ? 'Redis Cache' : `Redis Cache (${redisKeys.length} keys)`}
         action={
           <Button.Stroked size="xs" color="primary" onClick={fetchRedisKeys}>
             Refresh
@@ -421,7 +419,13 @@ export default function AdminPage() {
             Redis is disabled while fixtures are active — cache is empty.
           </p>
         )}
-        <RedisKeysTable data={redisKeys} onDelete={deleteRedisKeys} />
+        {redisKeysError ? (
+          <p role="alert" data-testid="redis-keys-error" className="text-sm text-error">
+            {redisKeysError}
+          </p>
+        ) : (
+          <RedisKeysTable data={redisKeys} onDelete={deleteRedisKeys} />
+        )}
       </Card>
     </div>
   );
@@ -439,7 +443,7 @@ const Card = ({
   children: React.ReactNode;
 }) => {
   return (
-    <div className="rounded-lg border border-stroke bg-base-200 p-5">
+    <div className="rounded-lg border border-stroke bg-base-200 p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-semibold">{title}</h2>

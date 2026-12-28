@@ -1,36 +1,31 @@
 /**
  * @jest-environment jsdom
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import ChatFooter from '@/app/components/Chat/ChatFooter';
 import { FREE_WINDOW_LIMIT } from '@/lib/chat/free-limits';
 
+const signInLink = {
+  address: '',
+  setAddress: jest.fn(),
+  sending: false,
+  sent: false,
+  error: null,
+  send: jest.fn(),
+  useAnotherAddress: jest.fn(),
+};
+
 const baseProps = {
-  authToast: null,
   providerLimit: false,
   windowResetsAt: null,
   countdown: '',
   email: null,
-  authEmail: '',
-  authSending: false,
-  authSent: false,
+  signInLink,
   isMaintainer: false,
   usage: null,
-  onAuthEmailChange: jest.fn(),
-  onSendMagicLink: jest.fn(),
 };
 
 describe('ChatFooter', () => {
-  it('renders auth toast when message is present', () => {
-    render(<ChatFooter {...baseProps} authToast="Email verified!" />);
-    expect(screen.getByText('Email verified!')).toBeInTheDocument();
-  });
-
-  it('hides auth toast when null', () => {
-    const { container } = render(<ChatFooter {...baseProps} />);
-    expect(container.textContent).not.toContain('Email verified');
-  });
-
   it('renders provider limit notice when providerLimit is true', () => {
     render(<ChatFooter {...baseProps} providerLimit={true} />);
     expect(screen.getByText(/The chat is resting/)).toBeInTheDocument();
@@ -68,11 +63,39 @@ describe('ChatFooter', () => {
         {...baseProps}
         windowResetsAt={Date.now() + 60000}
         countdown="1m 0s"
-        authSent={true}
+        signInLink={{ ...signInLink, sent: true }}
       />
     );
     expect(screen.getByText(/Check your email/)).toBeInTheDocument();
     expect(screen.queryByPlaceholderText('Email')).not.toBeInTheDocument();
+  });
+
+  it('offers another address after a link was sent', () => {
+    render(
+      <ChatFooter
+        {...baseProps}
+        windowResetsAt={Date.now() + 60000}
+        countdown="1m 0s"
+        signInLink={{ ...signInLink, sent: true }}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('chat-sign-in-another'));
+
+    expect(signInLink.useAnotherAddress).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the form beside the message when the link could not be sent', () => {
+    render(
+      <ChatFooter
+        {...baseProps}
+        windowResetsAt={Date.now() + 60000}
+        countdown="1m 0s"
+        signInLink={{ ...signInLink, address: 'fan@example.com', error: 'Not sent' }}
+      />
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Not sent');
+    expect(screen.getByTestId('chat-sign-in-submit')).toBeEnabled();
   });
 
   it('hides rate limit section when providerLimit overrides windowResetsAt', () => {

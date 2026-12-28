@@ -39,6 +39,7 @@ import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
 import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
 import { formatToday } from '@/lib/chat/format-games';
+import { getSeasonByDate } from '@/lib/utils/getSeasonByDate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -462,7 +463,7 @@ export const POST = async (request: NextRequest) => {
     const subjectNote = describeSubject(choice);
 
     const confMeta = conf ? CFB_CONFERENCE_METADATA[conf] : null;
-    const season = clientSeason ?? (await getDefaultSeasonFromCfbd());
+    const season = clientSeason ?? (await getDefaultSeasonFromCfbd().catch(getSeasonByDate));
 
     const contextParts: string[] = [];
     let confData: Awaited<ReturnType<typeof tryLoadConferenceData>> = null;

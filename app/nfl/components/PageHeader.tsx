@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import TeamLogo from '@/app/components/Common/TeamLogo';
 import { getTeamsInDivision, getTeamsInConference } from '@/lib/nfl/constants';
 import { useAppSelector } from '@/app/store/hooks';
 import type { FilterScope } from '../types';
@@ -10,12 +10,12 @@ const PageHeader = ({ scope }: { scope: FilterScope }) => {
   if (scope.level === 'team') {
     return (
       <div className="flex flex-col items-center gap-4">
-        <Image
+        <TeamLogo
           src={nflTeamLogo(scope.team.abbrev)}
           alt={scope.team.displayName}
           width={64}
           height={64}
-          className="h-16 w-16 object-contain"
+          className="h-16 w-16"
         />
         <div className="flex w-full flex-col gap-2 text-center">
           <h1

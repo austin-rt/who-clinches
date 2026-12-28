@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useEffect, useCallback } from 'react';
+import { restoreFreeMessages } from '@/app/store/chatSlice';
+import { useAppDispatch } from '@/app/store/hooks';
 import ChatHeader from './ChatHeader';
 import ChatMessageList from './ChatMessageList';
 import ChatFooter from './ChatFooter';
@@ -49,6 +51,7 @@ const ChatDrawer = ({
   onMessageSent,
   forceNewChat,
 }: ChatDrawerProps) => {
+  const dispatch = useAppDispatch();
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -77,9 +80,8 @@ const ChatDrawer = ({
     isStreaming,
     showTyping,
     retryAfter,
-    windowResetsAt,
+    windowResetsAt: refusedUntil,
     providerLimit,
-    isMaintainer,
     abortRef,
     pendingRef,
     sendMessage,
@@ -93,21 +95,17 @@ const ChatDrawer = ({
     onMessageSent,
   });
 
-  const {
-    email,
-    usage,
-    authEmail,
-    setAuthEmail,
-    authSending,
-    authSent,
-    authToast,
-    handleSendMagicLink,
-  } = useChatAuth();
+  const { email, isMaintainer, usage, signInLink } = useChatAuth();
 
   const { visible, drawerRef } = useDrawerBehavior(open, onClose, inputRef, abortRef);
 
+  const windowResetsAt = usage?.windowResetsAt === refusedUntil ? refusedUntil : null;
   const resetsAt = windowResetsAt ?? usage?.windowResetsAt ?? null;
-  const countdown = useCountdown(resetsAt, clearWindowReset);
+  const handleWindowReset = useCallback(() => {
+    clearWindowReset();
+    dispatch(restoreFreeMessages());
+  }, [clearWindowReset, dispatch]);
+  const countdown = useCountdown(resetsAt, handleWindowReset);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -220,18 +218,13 @@ const ChatDrawer = ({
         />
 
         <ChatFooter
-          authToast={authToast}
           providerLimit={providerLimit}
           windowResetsAt={windowResetsAt}
           countdown={countdown}
           email={email}
-          authEmail={authEmail}
-          authSending={authSending}
-          authSent={authSent}
+          signInLink={signInLink}
           isMaintainer={isMaintainer}
           usage={usage}
-          onAuthEmailChange={setAuthEmail}
-          onSendMagicLink={handleSendMagicLink}
         />
 
         <ChatInput

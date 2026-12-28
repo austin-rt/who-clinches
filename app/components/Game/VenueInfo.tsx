@@ -7,17 +7,12 @@ interface VenueInfoProps {
 }
 
 const VenueInfo = ({ venue }: VenueInfoProps) => {
+  const place = venue.city && venue.state && `${venue.city}, ${venue.state}`;
+
   return (
-    <div className="flex w-full items-center gap-1">
-      <div>{venue.fullName}</div>
-      {venue.city && venue.state && (
-        <>
-          <div>•</div>
-          <div>
-            {venue.city}, {venue.state}
-          </div>
-        </>
-      )}
+    <div data-testid="venue">
+      {venue.fullName}
+      {place && !venue.fullName.includes(place) && ` • ${place}`}
     </div>
   );
 };
