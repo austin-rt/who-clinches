@@ -232,7 +232,7 @@ const formatTitleRace = (data: ConferenceData): string => {
     const finalists = title ? [title.home.teamId, title.away.teamId] : championship;
     const others = standings.map((s) => s.teamId).filter((id) => !finalists.includes(id));
     const race = title?.completed
-      ? `has been played, so the title race is over: ${formatResult(title, (side) => getName(names, side))}. ${list(finalists)} made that game, and`
+      ? `has been played, so the title race is over and no team has a path to the title left: ${formatResult(title, (side) => getName(names, side))} and won the title. ${list(finalists)} made that game, and`
       : 'is set, so';
     const schedule = isPlayedOut
       ? ' No conference game is left, so nobody has an easy or a hard schedule remaining.'
