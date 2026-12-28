@@ -108,7 +108,9 @@ export const getModelsRestSeconds = async (): Promise<number> => {
   return rests.length > 0 ? Math.min(...rests) : DEFAULT_REST_SECONDS;
 };
 
-export const getRestingProviders = async (): Promise<Array<{ name: string; until: string }>> => {
+export const getRestingProviders = async (): Promise<
+  Array<{ name: Provider['name']; until: string }>
+> => {
   const rests = await Promise.all(
     getProviders().map(async (provider) => ({
       name: provider.name,

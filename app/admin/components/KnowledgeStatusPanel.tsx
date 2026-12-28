@@ -21,13 +21,14 @@ interface KnowledgeStatus {
   cfbdAiUsage: Array<{ endpoint: string; calls: number }>;
 }
 
-const KeyBadge = ({ configured }: { configured: boolean }) => (
+const KeyBadge = ({ configured, name }: { configured: boolean; name?: string }) => (
   <span
     className={cn(
       'rounded-full px-2.5 py-0.5 text-xs font-medium',
       configured ? 'bg-success/20 text-success' : 'bg-error/20 text-error'
     )}
   >
+    {name && `${name} `}
     {configured ? 'Key Configured' : 'Key Missing'}
   </span>
 );
@@ -47,15 +48,10 @@ export default function KnowledgeStatusPanel({
   return (
     <>
       <Divider className="my-4" />
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2">
-          <h3 className="font-medium">NVIDIA (Chat)</h3>
-          <KeyBadge configured={knowledgeStatus.apiKeys.nvidia.configured} />
-        </div>
-        <div className="flex items-center gap-2">
-          <h3 className="font-medium">Cloudflare (Chat)</h3>
-          <KeyBadge configured={knowledgeStatus.apiKeys.cloudflare.configured} />
-        </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h3 className="font-medium">Chat</h3>
+        <KeyBadge name="NVIDIA" configured={knowledgeStatus.apiKeys.nvidia.configured} />
+        <KeyBadge name="Cloudflare" configured={knowledgeStatus.apiKeys.cloudflare.configured} />
       </div>
       <div className="mt-2 grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
         <Stat label="Messages" value={knowledgeStatus.tokenUsage.month.messages.toLocaleString()} />

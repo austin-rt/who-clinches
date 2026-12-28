@@ -30,8 +30,10 @@ export interface CreditStats {
   users: ChatUserRow[];
   totalDonations: number;
   totalDonationAmount: number;
-  restingProviders: Array<{ name: string; until: string }>;
+  restingProviders: Array<{ name: keyof typeof PROVIDER_NAMES; until: string }>;
 }
+
+const PROVIDER_NAMES = { nvidia: 'NVIDIA', cloudflare: 'Cloudflare' };
 
 const CopyButton = ({ text, onCopy }: { text: string; onCopy: (t: string) => void }) => {
   const [copied, setCopied] = useState(false);
@@ -198,7 +200,7 @@ export default function ChatCreditsPanel({
         <Stat label="Donation Total" value={`$${creditStats.totalDonationAmount.toFixed(2)}`} />
         {creditStats.restingProviders.map(({ name, until }) => (
           <div key={name} className="bg-warning/10 rounded px-3 py-2 text-xs text-warning">
-            {name} resting until {shortDateTime(until)}
+            {PROVIDER_NAMES[name]} resting until {shortDateTime(until)}
           </div>
         ))}
       </div>
