@@ -235,14 +235,13 @@ const formatTitleRace = (data: ConferenceData): string => {
       : null;
     const stillIn = winner ? [winner] : finalists;
     const others = standings.map((s) => s.teamId).filter((id) => !stillIn.includes(id));
-    const race =
-      title && winner
-        ? `has been played, so the title race is over: ${formatResult(title, (side) => getName(names, side))} and won the title, and no other team has a path to the title. ${list(finalists)} made that game, and`
-        : 'is set, so';
     const schedule = isPlayedOut
       ? ` No conference game is left${winner ? ' and the title race is over' : ''}, so nobody has an easy or a hard schedule remaining.`
       : '';
-    return `The championship game ${race} these are eliminated from the conference title race: ${list(others)}.${schedule}`;
+    if (title && winner) {
+      return `The championship game has been played, so the title race is over: ${formatResult(title, (side) => getName(names, side))} and won the title. Every other team is eliminated from the conference title race and has no path to the title: ${list(others)}.${schedule}`;
+    }
+    return `The championship game is set, so these are eliminated from the conference title race: ${list(others)}.${schedule}`;
   }
   const out = getOutOfTitleRace(standings, confGames).map((s) => s.teamId);
   const schedules = formatSchedulesLeft(
