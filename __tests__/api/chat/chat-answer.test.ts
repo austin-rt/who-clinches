@@ -817,6 +817,26 @@ describe('POST /api/chat', () => {
       expect(mockAsk.mock.calls[0][2]).toBe('simulate_scenario');
     });
 
+    it('reads a short question that names an offered team on its own', async () => {
+      await askAfter('Did LSU win?', 'sec', [
+        { role: 'user', content: 'What if the Tigers lose?' },
+        { role: 'assistant', content: 'Which team do you mean: LSU (SEC) or Auburn (SEC)?' },
+      ]);
+
+      expect(mockAsk.mock.calls[0][2]).toBeUndefined();
+    });
+
+    it('reads only the last ten messages back through which-team questions', async () => {
+      const pair = [
+        { role: 'user', content: 'LSU' },
+        { role: 'assistant', content: 'Which team do you mean: LSU (SEC) or Auburn (SEC)?' },
+      ];
+      await askAfter('LSU', 'sec', Array.from({ length: 50 }, () => pair).flat());
+
+      const [question] = getQuestionSent().split('[Question]\n').slice(-1);
+      expect(question.match(/LSU/g)?.length).toBe(6);
+    });
+
     it('reads a longer question that names an offered team on its own', async () => {
       await askAfter('How did LSU do in its last game of the season?', 'sec', [
         { role: 'user', content: 'What if the Tigers lose?' },

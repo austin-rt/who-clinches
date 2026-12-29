@@ -350,16 +350,14 @@ const getStandings = async (league: unknown): Promise<string> => {
   return data ? formatConferenceContext(data) : 'That conference could not be loaded.';
 };
 
-const ANSWER_WORD_LIMIT = 4;
+const WORDS_AROUND_A_TEAM = ['the', 'i', 'mean', 'meant', 'team', 'please'];
 
 const answersWhichTeam = (message: string, reply: string): boolean => {
   if (!reply.startsWith(WHICH_TEAM_QUESTION)) return false;
   const offered = reply.slice(WHICH_TEAM_QUESTION.length).toLowerCase();
   const words = message.toLowerCase().match(/[a-z&]+/g) ?? [];
-  return (
-    words.length <= ANSWER_WORD_LIMIT &&
-    words.some((word) => word.length > 2 && new RegExp(`\\b${word}\\b`).test(offered))
-  );
+  const isOffered = (word: string) => new RegExp(`\\b${word}\\b`).test(offered);
+  return words.every((word) => WORDS_AROUND_A_TEAM.includes(word) || isOffered(word));
 };
 
 const withQuestionAnswered = (
@@ -367,8 +365,9 @@ const withQuestionAnswered = (
   history: ChatRequestBody['history'] = []
 ): string => {
   const parts = [message];
-  for (let i = history.length - 1; i >= 1; i -= 2) {
-    const [asked, reply] = [history[i - 1], history[i]];
+  const recent = history.slice(-HISTORY_LIMIT);
+  for (let i = recent.length - 1; i >= 1; i -= 2) {
+    const [asked, reply] = [recent[i - 1], recent[i]];
     if (asked.role !== 'user' || reply.role !== 'assistant') break;
     if (!answersWhichTeam(parts[0], String(reply.content))) break;
     parts.unshift(String(asked.content).slice(0, MESSAGE_LIMIT));
