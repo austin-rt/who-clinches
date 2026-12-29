@@ -157,6 +157,11 @@ describe('simulateNflScenario', () => {
       '"" is not an NFL team. Nothing was simulated.',
     ],
     ['nothing to change', { scenario: 'custom' }, 'Nothing was simulated.'],
+    [
+      'a week with no games',
+      { scenario: 'home_wins', week: 99 },
+      'If the home team wins every game of week 99, no game changes. Nothing was simulated.',
+    ],
   ])('simulates nothing for %s', (_name, scenario, expected) => {
     expect(simulate(scenario)).toBe(expected);
   });

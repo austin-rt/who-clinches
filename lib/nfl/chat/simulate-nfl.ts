@@ -108,6 +108,12 @@ export const simulateNflScenario = (
   if (scenario && scenario in SIDE_WINS) {
     const side = SIDE_WINS[scenario];
     const { games: picked, label } = pickScopedGames(games, 'game', scope, week);
+    if (picked.length === 0) {
+      return [
+        ...problems,
+        `If the ${side} team wins ${label}, no game changes. Nothing was simulated.`,
+      ].join(' ');
+    }
     for (const game of picked) overrides[game.id] = calculateDefaultScores(game, game[side].teamId);
     const { bracket } = runNflSimulation(games, season, overrides);
     const reach = picked.some((g) => g.completed)
