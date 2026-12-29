@@ -1,6 +1,20 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Route } from '@playwright/test';
+
+const answerChat = (route: Route) =>
+  route.fulfill({
+    contentType: 'text/event-stream',
+    body: [
+      { type: 'delta', text: 'Checking the standings...' },
+      { type: 'break' },
+      { type: 'delta', text: 'Georgia leads the SEC.' },
+      { type: 'done' },
+    ]
+      .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+      .join(''),
+  });
 
 test('chat drawer opens, sends message, streams response, and closes', async ({ page }) => {
+  await page.route('**/api/chat', answerChat);
   await page.goto('/cfb/sec', { waitUntil: 'load' });
 
   const drawer = page.getByRole('dialog', { name: 'Chat' });
@@ -17,11 +31,37 @@ test('chat drawer opens, sends message, streams response, and closes', async ({ 
   });
 
   const assistantBubble = drawer.locator('.chat-start .chat-bubble-received');
-  await expect(assistantBubble.first()).toBeVisible({ timeout: 15_000 });
-  await expect(assistantBubble.first()).not.toBeEmpty();
+  await expect(assistantBubble).toHaveText(['Checking the standings...', 'Georgia leads the SEC.']);
 
   await drawer.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(drawer).not.toBeVisible();
+});
+
+test('a resting chat says so, and the next question gets its answer', async ({ page }) => {
+  let resting = true;
+  await page.route('**/api/chat', (route) =>
+    resting
+      ? route.fulfill({ status: 503, json: { error: 'provider_limit', retryAfter: 60 } })
+      : answerChat(route)
+  );
+  await page.goto('/cfb/sec', { waitUntil: 'load' });
+  const searchBar = page.getByTestId('chat-trigger');
+  await searchBar.fill('Who leads the SEC?');
+  await searchBar.press('Enter');
+
+  const notice = page.getByTestId('provider-limit-notice');
+  await expect(notice).toContainText('The chat is resting.');
+
+  resting = false;
+  const drawer = page.getByRole('dialog', { name: 'Chat' });
+  const input = drawer.getByTestId('chat-input');
+  await input.fill('And now?');
+  await input.press('Enter');
+
+  await expect(drawer.locator('.chat-start .chat-bubble-received').last()).toHaveText(
+    'Georgia leads the SEC.'
+  );
+  await expect(notice).not.toBeVisible();
 });
 
 test('leaving the page while an answer is coming stops it', async ({ page }) => {

@@ -15,12 +15,10 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 describe('useNflGames', () => {
   it('shows games it kept from an earlier visit with their own season', async () => {
-    globalThis.fetch = jest
-      .fn()
-      .mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ season: 2025, events: [], teams: [] }),
-      });
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ season: 2025, events: [], teams: [] }),
+    });
     const first = renderHook(() => useNflGames(), { wrapper });
     await waitFor(() => expect(first.result.current.season).toBe(2025));
     first.unmount();

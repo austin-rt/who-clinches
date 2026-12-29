@@ -10,7 +10,8 @@ interface KnowledgeStatus {
   lastIngestedAt: string | null;
   byConference: Record<string, number>;
   apiKeys: {
-    anthropic: { configured: boolean };
+    nvidia: { configured: boolean };
+    cloudflare: { configured: boolean };
     voyage: { configured: boolean };
   };
   tokenUsage: {
@@ -20,15 +21,17 @@ interface KnowledgeStatus {
   cfbdAiUsage: Array<{ endpoint: string; calls: number }>;
 }
 
-const HAIKU_INPUT_COST_PER_MTOK = 1.0;
-const HAIKU_OUTPUT_COST_PER_MTOK = 5.0;
-
-const estimateCost = (input: number, output: number): string => {
-  const cost =
-    (input / 1_000_000) * HAIKU_INPUT_COST_PER_MTOK +
-    (output / 1_000_000) * HAIKU_OUTPUT_COST_PER_MTOK;
-  return `$${cost.toFixed(4)}`;
-};
+const KeyBadge = ({ configured, name }: { configured: boolean; name?: string }) => (
+  <span
+    className={cn(
+      'rounded-full px-2.5 py-0.5 text-xs font-medium',
+      configured ? 'bg-success/20 text-success' : 'bg-error/20 text-error'
+    )}
+  >
+    {name && `${name} `}
+    {configured ? 'Key Configured' : 'Key Missing'}
+  </span>
+);
 
 const Stat = ({ label, value }: { label: string; value: string | number }) => (
   <div>
@@ -45,18 +48,10 @@ export default function KnowledgeStatusPanel({
   return (
     <>
       <Divider className="my-4" />
-      <div className="mb-3 flex items-center gap-2">
-        <h3 className="font-medium">Anthropic</h3>
-        <span
-          className={cn(
-            'rounded-full px-2.5 py-0.5 text-xs font-medium',
-            knowledgeStatus.apiKeys.anthropic.configured
-              ? 'bg-success/20 text-success'
-              : 'bg-error/20 text-error'
-          )}
-        >
-          {knowledgeStatus.apiKeys.anthropic.configured ? 'Key Configured' : 'Key Missing'}
-        </span>
+      <h3 className="mb-2 font-medium">Chat</h3>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <KeyBadge name="NVIDIA" configured={knowledgeStatus.apiKeys.nvidia.configured} />
+        <KeyBadge name="Cloudflare" configured={knowledgeStatus.apiKeys.cloudflare.configured} />
       </div>
       <div className="mt-2 grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
         <Stat label="Messages" value={knowledgeStatus.tokenUsage.month.messages.toLocaleString()} />
@@ -68,29 +63,13 @@ export default function KnowledgeStatusPanel({
           label="Output Tokens"
           value={knowledgeStatus.tokenUsage.month.output.toLocaleString()}
         />
-        <Stat
-          label="Est. Cost"
-          value={estimateCost(
-            knowledgeStatus.tokenUsage.month.input,
-            knowledgeStatus.tokenUsage.month.output
-          )}
-        />
       </div>
 
       <Divider className="my-3" />
 
       <div className="mb-3 flex items-center gap-2">
         <h3 className="font-medium">Voyage AI (Embeddings)</h3>
-        <span
-          className={cn(
-            'rounded-full px-2.5 py-0.5 text-xs font-medium',
-            knowledgeStatus.apiKeys.voyage.configured
-              ? 'bg-success/20 text-success'
-              : 'bg-error/20 text-error'
-          )}
-        >
-          {knowledgeStatus.apiKeys.voyage.configured ? 'Key Configured' : 'Key Missing'}
-        </span>
+        <KeyBadge configured={knowledgeStatus.apiKeys.voyage.configured} />
       </div>
       <div className="mt-2 grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
         <Stat label="Total Chunks" value={knowledgeStatus.totalChunks} />

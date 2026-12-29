@@ -1,14 +1,29 @@
 import { NextRequest } from 'next/server';
 import { POST } from '@/app/api/chat/route';
+import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
 import { FREE_WINDOW_LIMIT, FREE_WINDOW_LIMIT_PER_ADDRESS } from '@/lib/chat/free-limits';
 
 const mockUpsert = jest.fn();
 const mockUpdate = jest.fn();
 const mockTake = jest.fn();
-const mockStream = jest.fn();
+const mockModelFetch = jest.fn();
 const mockFindConfig = jest.fn();
 const mockEvalsha = jest.fn();
 const mockGetSeason = jest.fn();
+const mockGetMatcher = jest.fn();
+const mockLoadNfl = jest.fn();
+
+jest.mock('@/lib/cfb/helpers/team-index', () => ({ getTeamMatcher: () => mockGetMatcher() }));
+
+jest.mock('@/lib/nfl/chat/nfl-context', () => ({
+  ...jest.requireActual<typeof import('@/lib/nfl/chat/nfl-context')>('@/lib/nfl/chat/nfl-context'),
+  loadNflContext: () => mockLoadNfl(),
+}));
+
+jest.mock('next/server', () => ({
+  ...jest.requireActual<typeof import('next/server')>('next/server'),
+  after: jest.fn(),
+}));
 
 jest.mock('@/lib/cfb/helpers/get-default-season-cfbd', () => ({
   getDefaultSeasonFromCfbd: () => mockGetSeason(),
@@ -35,13 +50,6 @@ jest.mock('@/lib/redis', () => ({
 
 jest.mock('@/lib/errorLogger', () => ({ logError: jest.fn() }));
 
-jest.mock('@anthropic-ai/sdk', () => ({
-  __esModule: true,
-  default: class {
-    messages = { stream: mockStream };
-  },
-}));
-
 const TOKEN = 'test-token';
 
 const makeRequest = (query: string, address: string) =>
@@ -56,13 +64,17 @@ describe('POST /api/chat with the free messages used up', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    globalThis.fetch = mockModelFetch;
     process.env = {
       ...originalEnv,
       VERCEL_ENV: 'production',
       CHAT_IDENTITY_SECRET: 'test-secret',
+      NVIDIA_API_KEY: 'made-up-nvidia-key',
       VERCEL_AUTOMATION_BYPASS_SECRET: TOKEN,
     };
     mockTake.mockResolvedValue([]);
+    mockGetMatcher.mockResolvedValue(createTeamMatcher([]));
+    mockLoadNfl.mockResolvedValue('The NFL text');
     mockUpsert.mockResolvedValue({
       id: 'user-1',
       freeUsedInWindow: FREE_WINDOW_LIMIT,
@@ -83,7 +95,7 @@ describe('POST /api/chat with the free messages used up', () => {
 
     expect(response.status).toBe(429);
     expect((await response.json()).error).toBe('window_limit');
-    expect(mockStream).not.toHaveBeenCalled();
+    expect(mockModelFetch).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -132,7 +144,7 @@ describe('POST /api/chat with the free messages used up', () => {
     });
     mockTake.mockResolvedValue([{ freeUsedInWindow: 1, purchasedCredits: 0 }]);
     mockEvalsha.mockResolvedValue([1, FREE_WINDOW_LIMIT_PER_ADDRESS]);
-    mockGetSeason.mockRejectedValue(new Error('season unavailable'));
+    mockLoadNfl.mockRejectedValue(new Error('NFL games unavailable'));
 
     const response = await POST(makeRequest('', '203.0.113.5'));
 
@@ -140,5 +152,6 @@ describe('POST /api/chat with the free messages used up', () => {
     expect(mockUpdate).toHaveBeenLastCalledWith(
       expect.objectContaining({ data: { freeUsedInWindow: { decrement: 1 } } })
     );
+    expect(mockEvalsha.mock.calls.map(([, , [, , rate]]) => rate)).toEqual([1, -1]);
   });
 });

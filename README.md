@@ -17,7 +17,7 @@ This application allows users to simulate "what-if" scenarios for college footba
 - **Framework**: Next.js 16 (App Router)
 - **Language**: TypeScript (strict mode)
 - **API**: College Football Data (CFBD) — REST + GraphQL
-- **AI**: Anthropic Haiku 4.5 (chat), Voyage AI (RAG embeddings)
+- **AI**: free models on NVIDIA and Cloudflare Workers AI (chat), Voyage AI (RAG embeddings)
 - **Database**: Neon PostgreSQL via Prisma ORM
 - **Cache**: Upstash Redis — shared persistent cache + rate limiting
 - **State**: Redux Toolkit + RTK Query
@@ -50,13 +50,17 @@ Fill in your API keys:
 
 #### Required
 
-| Variable               | Service                                                   | Where to get it                                                                                                                                                                                      |
-| ---------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CFBD_API_KEY`         | [College Football Data](https://collegefootballdata.com/) | Create a free account, grab your key from your [account page](https://collegefootballdata.com/key). Free Patreon tier works for dev. Comma-separate multiple keys for rotation when running locally. |
-| `DATABASE_URL`         | [Neon](https://neon.tech/)                                | Create a free Postgres project. Copy the **pooled** connection string and append `?sslmode=require&pgbouncer=true`.                                                                                  |
-| `DIRECT_URL`           | [Neon](https://neon.tech/)                                | Same project — copy the **direct** (unpooled) connection string, append `?sslmode=require`. Used by Prisma for migrations.                                                                           |
-| `ANTHROPIC_API_KEY`    | [Anthropic](https://console.anthropic.com/)               | API key for Haiku 4.5 (AI chat feature).                                                                                                                                                             |
-| `CHAT_IDENTITY_SECRET` | —                                                         | Random 32-char string. HMAC signing key for anonymous chat cookies.                                                                                                                                  |
+The chat needs `NVIDIA_API_KEY`, or both Cloudflare values. With all three it takes turns between them.
+
+| Variable                | Service                                                                | Where to get it                                                                                                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CFBD_API_KEY`          | [College Football Data](https://collegefootballdata.com/)              | Create a free account, grab your key from your [account page](https://collegefootballdata.com/key). Free Patreon tier works for dev. Comma-separate multiple keys for rotation when running locally. |
+| `DATABASE_URL`          | [Neon](https://neon.tech/)                                             | Create a free Postgres project. Copy the **pooled** connection string and append `?sslmode=require&pgbouncer=true`.                                                                                  |
+| `DIRECT_URL`            | [Neon](https://neon.tech/)                                             | Same project — copy the **direct** (unpooled) connection string, append `?sslmode=require`. Used by Prisma for migrations.                                                                           |
+| `NVIDIA_API_KEY`        | [NVIDIA](https://build.nvidia.com/settings/api-keys)                   | Free models for the AI chat. An account with no payment method.                                                                                                                                      |
+| `CLOUDFLARE_AI_TOKEN`   | [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/) | Free models for the AI chat. An API token with the Workers AI permission, on an account on the Workers free plan.                                                                                    |
+| `CLOUDFLARE_ACCOUNT_ID` | [Cloudflare](https://dash.cloudflare.com/)                             | The account the token above belongs to.                                                                                                                                                              |
+| `CHAT_IDENTITY_SECRET`  | —                                                                      | Random 32-char string. HMAC signing key for anonymous chat cookies.                                                                                                                                  |
 
 #### Optional
 
