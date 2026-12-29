@@ -13,6 +13,7 @@ import {
 import { checkAndDeductUsage, refundUsage } from '@/lib/chat/usage';
 import { logError } from '@/lib/errorLogger';
 import { loadNflContext } from '@/lib/nfl/chat/nfl-context';
+import { retrieveRelevantChunks } from '@/lib/rag/retrieval';
 import { NFL_SEASON } from '../../lib/nfl/chat/nfl-games';
 
 jest.mock('next/server', () => ({
@@ -604,12 +605,17 @@ describe('POST /api/chat', () => {
       ]);
     });
 
-    it('asks which team with no free message counted, while both models rest', async () => {
+    it('asks which team with no free message counted and nothing loaded, while both models rest', async () => {
       jest.mocked(getModelsRestSeconds).mockResolvedValue(600);
 
       const events = await ask('Did the Tigers win?', 'mac');
 
-      expect([events, jest.mocked(checkAndDeductUsage).mock.calls.length]).toEqual([
+      expect([
+        events,
+        jest.mocked(checkAndDeductUsage).mock.calls.length,
+        getLoadedConferences(),
+        jest.mocked(retrieveRelevantChunks).mock.calls.length,
+      ]).toEqual([
         [
           {
             type: 'delta',
@@ -617,6 +623,8 @@ describe('POST /api/chat', () => {
           },
           { type: 'done' },
         ],
+        0,
+        [],
         0,
       ]);
     });

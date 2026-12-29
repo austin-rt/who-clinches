@@ -425,9 +425,22 @@ export const POST = async (request: NextRequest) => {
       await getTeamMatcher()
     );
     const { conf, wantsNfl, teams, couldBe } = choice;
-    const asksWhichTeam = couldBe.length > 0;
+    if (couldBe.length > 0) {
+      const events = [
+        { type: 'delta', text: askWhichTeam(couldBe) },
+        { type: 'done', ...(isMaintainer ? { maintainer: true } : {}) },
+      ];
+      const headers: HeadersInit = {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+      };
+      if (setCookie) headers['Set-Cookie'] = buildCookieHeader(chatUserId);
+      return new Response(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''), {
+        headers,
+      });
+    }
 
-    const restSeconds = asksWhichTeam ? 0 : await getModelsRestSeconds();
+    const restSeconds = await getModelsRestSeconds();
     if (restSeconds > 0) {
       return Response.json(
         { error: 'provider_limit', retryAfter: restSeconds },
@@ -437,7 +450,7 @@ export const POST = async (request: NextRequest) => {
 
     let usageResult: UsageResult | null = null;
     const address = process.env.VERCEL_ENV ? ip : null;
-    if (!asksWhichTeam && !isMaintainer && (address || personLimitOn)) {
+    if (!isMaintainer && (address || personLimitOn)) {
       usageResult = await checkAndDeductUsage(chatUserId, address, personLimitOn);
       if (!usageResult.allowed) {
         const headers: HeadersInit = {};
@@ -852,7 +865,6 @@ export const POST = async (request: NextRequest) => {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
 
         const answer = async (): Promise<string> => {
-          if (asksWhichTeam) return askWhichTeam(couldBe);
           for (let round = 0; ; round++) {
             const reply = await askFreeModel(
               messages,
