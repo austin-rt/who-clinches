@@ -1,3 +1,4 @@
+import { pickScopedGames, type PresetScope } from '@/lib/chat/preset-scope';
 import { findTeamsInCity, NFL_TEAMS, type NflTeamMeta } from '@/lib/nfl/constants';
 import { formatProjection } from '@/lib/nfl/chat/nfl-context';
 import { runNflSimulation, type NflOverride } from '@/lib/nfl/runNflSimulation';
@@ -9,6 +10,8 @@ export interface NflScenario {
   scenario?: string;
   team?: string;
   overrides?: Array<{ home_team?: string; away_team?: string; winner?: string; week?: number }>;
+  scope?: PresetScope;
+  week?: number;
 }
 
 const identifyTeam = (query = ''): NflTeamMeta | string => {
@@ -27,39 +30,29 @@ const identifyTeam = (query = ''): NflTeamMeta | string => {
 const hasTeam = (game: NflGame, team: NflTeamMeta): boolean =>
   [game.home.teamId, game.away.teamId].includes(team.espnId);
 
-const WHOLE_SEASON: Record<
-  string,
-  { label: string; pick: (game: NflGame) => NflOverride | null; changesPlayed?: boolean }
-> = {
-  home_wins: {
-    label: 'the home team wins every game of the season, the games already played included',
-    pick: (game) => calculateDefaultScores(game, game.home.teamId),
-    changesPlayed: true,
-  },
-  away_wins: {
-    label: 'the away team wins every game of the season, the games already played included',
-    pick: (game) => calculateDefaultScores(game, game.away.teamId),
-    changesPlayed: true,
-  },
-  favorites_win: { label: 'the favorites win every game left', pick: () => null },
-  flip_results: {
-    label: 'every result so far is flipped and the favorites win the games left',
-    pick: (game) => {
-      const { completed, home, away } = game;
-      if (!completed || home.score === away.score) return null;
-      return calculateDefaultScores(
-        game,
-        (home.score ?? 0) < (away.score ?? 0) ? home.teamId : away.teamId
-      );
+const SIDE_WINS: Record<string, 'home' | 'away'> = { home_wins: 'home', away_wins: 'away' };
+
+const WHOLE_SEASON: Record<string, { label: string; pick: (game: NflGame) => NflOverride | null }> =
+  {
+    favorites_win: { label: 'the favorites win every game left', pick: () => null },
+    flip_results: {
+      label: 'every result so far is flipped and the favorites win the games left',
+      pick: (game) => {
+        const { completed, home, away } = game;
+        if (!completed || home.score === away.score) return null;
+        return calculateDefaultScores(
+          game,
+          (home.score ?? 0) < (away.score ?? 0) ? home.teamId : away.teamId
+        );
+      },
     },
-  },
-};
+  };
 
 const formatBrackets = (intro: string, { afc, nfc }: NflSimulateResponse['bracket']): string =>
   `${intro}, the AFC seeds are: ${formatProjection(afc)}\n${intro}, the NFC seeds are: ${formatProjection(nfc)}`;
 
 export const simulateNflScenario = (
-  { scenario, team: teamName, overrides: picks = [] }: NflScenario,
+  { scenario, team: teamName, overrides: picks = [], scope, week }: NflScenario,
   games: NflGame[],
   season: number
 ): string => {
@@ -112,17 +105,25 @@ export const simulateNflScenario = (
     subjects.add(home).add(away);
   }
 
+  if (scenario && scenario in SIDE_WINS) {
+    const side = SIDE_WINS[scenario];
+    const { games: picked, label } = pickScopedGames(games, 'game', scope, week);
+    for (const game of picked) overrides[game.id] = calculateDefaultScores(game, game[side].teamId);
+    const { bracket } = runNflSimulation(games, season, overrides);
+    const reach = picked.some((g) => g.completed)
+      ? 'This changes the games already played as well as the games left.\n'
+      : '';
+    return reach + formatBrackets(`If the ${side} team wins ${label}`, bracket);
+  }
+
   if (scenario && scenario in WHOLE_SEASON) {
-    const { label, pick, changesPlayed } = WHOLE_SEASON[scenario];
+    const { label, pick } = WHOLE_SEASON[scenario];
     for (const game of games) {
       const override = pick(game);
       if (override) overrides[game.id] = override;
     }
     const { bracket } = runNflSimulation(games, season, overrides);
-    const reach = changesPlayed
-      ? 'This changes the games already played as well as the games left.\n'
-      : '';
-    return reach + formatBrackets(`If ${label}`, bracket);
+    return formatBrackets(`If ${label}`, bracket);
   }
 
   if (Object.keys(overrides).length === 0) {

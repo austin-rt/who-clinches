@@ -373,6 +373,42 @@ describe('POST /api/chat', () => {
     });
   });
 
+  it('sets only the games left when the question asks for them', async () => {
+    jest.mocked(tryLoadConferenceData).mockResolvedValueOnce({
+      conf: 'sec',
+      season: 2025,
+      games: [
+        {
+          _id: 'played',
+          conferenceGame: true,
+          completed: true,
+          week: 1,
+          home: { teamId: 'a', score: 7 },
+          away: { teamId: 'g', score: 28 },
+        },
+        {
+          _id: 'left',
+          conferenceGame: true,
+          completed: false,
+          week: 2,
+          home: { teamId: 'g' },
+          away: { teamId: 'a' },
+          predictedScore: { home: 20, away: 24 },
+        },
+      ],
+      teams: [],
+      standings: [],
+      championship: [],
+    } as unknown as Awaited<ReturnType<typeof tryLoadConferenceData>>);
+    mockAsk.mockResolvedValueOnce(callTool('simulate_scenario', '{"scenario":"home_wins"}'));
+
+    await ask('What if the home team wins every game left?', 'sec');
+
+    expect(Object.keys(jest.mocked(runConferenceSimulation).mock.calls[0][0].overrides)).toEqual([
+      'left',
+    ]);
+  });
+
   it('tells the model the simulation does not decide the championship game', async () => {
     loadGame({
       completed: true,

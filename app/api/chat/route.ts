@@ -37,7 +37,7 @@ import {
 import {
   ASKS_WHICH_TEAMS_CAN,
   askWhichTeam,
-  findWholeSeasonScenario,
+  findPresetScenario,
   WHICH_TEAM_QUESTION,
   pickLeague,
   type LeagueChoice,
@@ -46,6 +46,13 @@ import { isChatAdmin } from '@/lib/admin/chat-admin';
 import { logError } from '@/lib/errorLogger';
 import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
 import { formatToday } from '@/lib/chat/format-games';
+import {
+  pickScopedGames,
+  PRESET_SCOPE_DESCRIPTION,
+  PRESET_SCOPES,
+  PRESET_WEEK_DESCRIPTION,
+  type PresetScope,
+} from '@/lib/chat/preset-scope';
 import { getSeasonByDate } from '@/lib/utils/getSeasonByDate';
 
 export const runtime = 'nodejs';
@@ -194,6 +201,8 @@ const buildUnifiedSystemPrompt = (
 interface SimulateToolInput {
   scenario?: string;
   team?: string;
+  scope?: PresetScope;
+  week?: number;
   overrides?: Array<{ home_team: string; away_team: string; winner: string }>;
 }
 
@@ -216,18 +225,17 @@ const executeSimulateTool = async (
       g.gameType?.abbreviation !== 'spring_post'
   );
 
-  if (scenario === 'home_wins') {
-    presetLabel =
-      'the home team wins every conference game of the season, the games already played included';
-    for (const g of confGames) {
-      overridesMap[g._id] = calculateDefaultScores(g, g.home.teamId);
-    }
-    totalResolved = Object.keys(overridesMap).length;
-  } else if (scenario === 'away_wins') {
-    presetLabel =
-      'the away team wins every conference game of the season, the games already played included';
-    for (const g of confGames) {
-      overridesMap[g._id] = calculateDefaultScores(g, g.away.teamId);
+  if (scenario === 'home_wins' || scenario === 'away_wins') {
+    const side = scenario === 'home_wins' ? 'home' : 'away';
+    const { games, label } = pickScopedGames(
+      confGames,
+      'conference game',
+      toolInput.scope,
+      toolInput.week
+    );
+    presetLabel = `the ${side} team wins ${label}`;
+    for (const g of games) {
+      overridesMap[g._id] = calculateDefaultScores(g, g[side].teamId);
     }
     totalResolved = Object.keys(overridesMap).length;
   } else if (scenario === 'flip_results') {
@@ -634,7 +642,7 @@ export const POST = async (request: NextRequest) => {
               'custom',
             ],
             description:
-              'home_wins: every home team wins. away_wins: every away (road) team wins. ' +
+              'home_wins: every home team wins, in the games scope or week sets. away_wins: every away (road) team wins, in the games scope or week sets. ' +
               'favorites_win: no upsets, or chalk, in the games left. ' +
               'team_wins_out: a specific team wins all remaining games. ' +
               'team_loses_out: a specific team loses all remaining games. ' +
@@ -645,6 +653,8 @@ export const POST = async (request: NextRequest) => {
             type: 'string',
             description: 'Team name (required for team_wins_out and team_loses_out)',
           },
+          scope: { type: 'string', enum: PRESET_SCOPES, description: PRESET_SCOPE_DESCRIPTION },
+          week: { type: 'integer', description: PRESET_WEEK_DESCRIPTION },
           overrides: {
             type: 'array',
             items: {
@@ -683,7 +693,7 @@ export const POST = async (request: NextRequest) => {
               'custom',
             ],
             description:
-              'home_wins: every home team wins. away_wins: every away (road) team wins. ' +
+              'home_wins: every home team wins, in the games scope or week sets. away_wins: every away (road) team wins, in the games scope or week sets. ' +
               'favorites_win: no upsets, or chalk, in the games left. ' +
               'team_wins_out: one team wins all the games it has left. ' +
               'team_loses_out: one team loses all the games it has left. ' +
@@ -694,6 +704,8 @@ export const POST = async (request: NextRequest) => {
             type: 'string',
             description: 'NFL team name (required for team_wins_out and team_loses_out)',
           },
+          scope: { type: 'string', enum: PRESET_SCOPES, description: PRESET_SCOPE_DESCRIPTION },
+          week: { type: 'integer', description: PRESET_WEEK_DESCRIPTION },
           overrides: {
             type: 'array',
             items: {
@@ -810,7 +822,7 @@ export const POST = async (request: NextRequest) => {
     const whatIfTool = conf ? simulateTool : simulateNflTool;
     const mustSimulate =
       WHAT_IF.test(question) && !ASKS_WHICH_TEAMS_CAN.test(question) && tools.includes(whatIfTool);
-    const wholeSeason = mustSimulate ? findWholeSeasonScenario(question) : null;
+    const preset = mustSimulate ? findPresetScenario(question) : null;
 
     const systemWithCatalog =
       systemPrompt +
@@ -841,7 +853,7 @@ export const POST = async (request: NextRequest) => {
       } catch {
         return 'The arguments were not valid JSON. Call the tool again with valid JSON.';
       }
-      if (wholeSeason && name.startsWith('simulate_')) input = { scenario: wholeSeason };
+      if (preset && name.startsWith('simulate_')) input = { ...preset };
 
       let result = 'Unknown tool';
       if (name === 'simulate_scenario' && confData && conf) {

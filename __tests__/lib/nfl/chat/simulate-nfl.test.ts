@@ -97,6 +97,21 @@ describe('simulateNflScenario', () => {
   });
 
   it.each([
+    ['the games left', { scope: 'games_left' as const }, 'every game left', [4, 5], []],
+    ['the next week', { scope: 'next_week' as const }, 'every game of week 4', [4], []],
+    ['one week', { week: 2 }, 'every game of week 2', [1], [PLAYED_TOO]],
+  ])('sets only %s when the home team wins them', (_name, scope, label, changed, note) => {
+    const lines = simulate({ scenario: 'home_wins', ...scope }).split('\n');
+
+    const [, , overrides] = jest.mocked(runNflSimulation).mock.calls.at(-1)!;
+    expect([
+      lines.slice(0, note.length),
+      lines[note.length].startsWith(`If the home team wins ${label}, the AFC seeds`),
+      Object.keys(overrides ?? {}),
+    ]).toEqual([note, true, changed.map((i) => NFL_SEASON[i].id)]);
+  });
+
+  it.each([
     [
       'a team that is not in the NFL',
       { scenario: 'team_wins_out', team: 'Alabama' },

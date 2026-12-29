@@ -1,23 +1,27 @@
 import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
-import { findWholeSeasonScenario, pickLeague } from '@/lib/chat/pick-league';
+import { findPresetScenario, pickLeague } from '@/lib/chat/pick-league';
 
-describe('findWholeSeasonScenario', () => {
+describe('findPresetScenario', () => {
   it.each([
-    ['What if the home team had won every game this season?', 'home_wins'],
-    ['What if all home teams win?', 'home_wins'],
-    ['What if every road team pulls the upset?', 'away_wins'],
-    ['What if every SEC result so far had gone the other way?', 'flip_results'],
-    ['What if we flip every result so far?', 'flip_results'],
-    ['What if there are no upsets all season?', 'favorites_win'],
+    ['What if the home team had won every game this season?', { scenario: 'home_wins' }],
+    ['What if all home teams win?', { scenario: 'home_wins' }],
+    ['What if every road team pulls the upset?', { scenario: 'away_wins' }],
+    ['What if every SEC result so far had gone the other way?', { scenario: 'flip_results' }],
+    ['What if we flip every result so far?', { scenario: 'flip_results' }],
+    ['What if there are no upsets all season?', { scenario: 'favorites_win' }],
+    ['What if there are no upsets the rest of the way?', { scenario: 'favorites_win' }],
     ['What if the home team Alabama loses?', null],
     ['What if every game left is a coin flip?', null],
-    ['What if all home teams lose?', 'away_wins'],
-    ['What if every road team loses?', 'home_wins'],
-    ['What if all home teams win this week?', null],
-    ['What if the home team wins every game left?', null],
+    ['What if all home teams lose?', { scenario: 'away_wins' }],
+    ['What if every road team loses?', { scenario: 'home_wins' }],
+    ['What if all home teams win this week?', { scenario: 'home_wins', scope: 'next_week' }],
+    ['What if the home team wins every game left?', { scenario: 'home_wins', scope: 'games_left' }],
+    ['What if all road teams win in week 17?', { scenario: 'away_wins', week: 17 }],
+    ['What if all home teams won last week?', null],
+    ['What if we flip every result this week?', null],
     ['What if every home team wins and every road team loses?', null],
-  ])('reads %s as %s', (message, expected) => {
-    expect(findWholeSeasonScenario(message)).toBe(expected);
+  ])('reads %s', (message, expected) => {
+    expect(findPresetScenario(message)).toEqual(expected);
   });
 });
 

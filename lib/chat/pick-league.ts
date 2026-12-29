@@ -8,6 +8,7 @@ import type {
   NamedTeams,
   TeamIndexEntry,
 } from '@/lib/cfb/helpers/fuzzy-team-matcher';
+import type { PresetScope } from '@/lib/chat/preset-scope';
 import { findTeamsInCity, NFL_TEAMS } from '@/lib/nfl/constants';
 
 type TeamMatcher = ReturnType<typeof createTeamMatcher>;
@@ -40,17 +41,34 @@ export const askWhichTeam = (couldBe: string[]): string =>
   `${WHICH_TEAM_QUESTION} ${couldBe.slice(0, -1).join(', ')} or ${couldBe.at(-1)}?`;
 
 const ASKS_FOR_LOSSES = /\blos(e|es|t|ing)\b/i;
-const NARROWER_THAN_A_SEASON =
-  /\b(this|next|last) week(end)?\b|\bweek \d+\b|\b(remaining|left|rest of|from now on|tonight|today|tomorrow)\b/i;
+const NEXT_WEEK = /\b(this|next) week(end)?\b|\b(tonight|today|tomorrow)\b/i;
+const WEEK_NUMBER = /\bweek (\d+)\b/i;
+const GAMES_LEFT = /\b(remaining|left|rest of|from now on)\b/i;
+const LAST_WEEK = /\blast week(end)?\b/i;
 const OPPOSITE: Record<string, string> = { home_wins: 'away_wins', away_wins: 'home_wins' };
 
-export const findWholeSeasonScenario = (message: string): string | null => {
-  if (NARROWER_THAN_A_SEASON.test(message)) return null;
+export interface PresetChoice {
+  scenario: string;
+  scope?: PresetScope;
+  week?: number;
+}
+
+export const findPresetScenario = (message: string): PresetChoice | null => {
   const found = WHOLE_SEASON_SCENARIOS.filter(([, pattern]) => pattern.test(message));
-  if (found.length !== 1) return null;
-  const [scenario] = found[0];
-  if (!ASKS_FOR_LOSSES.test(message)) return scenario;
-  return OPPOSITE[scenario] ?? null;
+  if (found.length !== 1 || LAST_WEEK.test(message)) return null;
+  const [named] = found[0];
+  const scenario = ASKS_FOR_LOSSES.test(message) ? OPPOSITE[named] : named;
+  if (!scenario) return null;
+  const week = message.match(WEEK_NUMBER);
+  let scope: PresetScope | null = null;
+  if (GAMES_LEFT.test(message)) scope = 'games_left';
+  if (NEXT_WEEK.test(message)) scope = 'next_week';
+  if (scenario in OPPOSITE) {
+    if (week) return { scenario, week: Number(week[1]) };
+    return scope ? { scenario, scope } : { scenario };
+  }
+  const coversGamesLeft = scenario === 'favorites_win' && scope === 'games_left';
+  return (!week && !scope) || coversGamesLeft ? { scenario } : null;
 };
 
 const REFERS_BACK = /\b(they|them|their|theirs|that team|this team)\b/i;
