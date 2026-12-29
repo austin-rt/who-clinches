@@ -329,7 +329,13 @@ const executeSimulateTool = async (
     ? 'Every regular season conference game has already been played'
     : 'That scenario changes no games';
 
-  return resultParts.join('\n\n') || `${whyUnchanged}, so the standings stay as they are.`;
+  const first = data.standings
+    .filter((s) => s.rank === 1)
+    .map((s) => data.teams.find((t) => t._id === s.teamId)?.shortDisplayName ?? s.displayName);
+  const firstPlace = first.length > 0 ? ` ${first.join(' and ')} stays first.` : '';
+  return (
+    resultParts.join('\n\n') || `${whyUnchanged}, so the standings stay as they are.${firstPlace}`
+  );
 };
 
 const simulateNfl = async (scenario: NflScenario): Promise<string> => {

@@ -347,6 +347,28 @@ describe('POST /api/chat', () => {
     expect(mockAsk.mock.calls[1][0].at(-1)?.content).toContain(expected);
   });
 
+  it('names who stays first when a scenario changes nothing', async () => {
+    jest.mocked(tryLoadConferenceData).mockResolvedValueOnce({
+      conf: 'sec',
+      season: 2025,
+      games: [{ _id: 'g1', conferenceGame: true, completed: true, home: {}, away: {} }],
+      teams: [{ _id: '1', shortDisplayName: 'Alabama' }],
+      standings: [
+        { teamId: '1', displayName: 'Alabama', rank: 1, confRecord: { wins: 7, losses: 1 } },
+      ],
+      championship: [],
+    } as unknown as Awaited<ReturnType<typeof tryLoadConferenceData>>);
+    mockAsk.mockResolvedValueOnce(
+      callTool('simulate_scenario', '{"scenario":"team_wins_out","team":"Alabama"}')
+    );
+
+    await ask('What if Alabama wins out?', 'sec');
+
+    expect(mockAsk.mock.calls[1][0].at(-1)?.content).toContain(
+      'so the standings stay as they are. Alabama stays first.'
+    );
+  });
+
   it.each([
     ['home_wins', { homeScore: 29, awayScore: 28 }],
     ['flip_results', { homeScore: 29, awayScore: 28 }],
