@@ -22,11 +22,12 @@ export const pickScopedGames = <G extends Pick<Game, 'completed' | 'week'>>(
   }
   const left = games.filter((g) => !g.completed);
   if (scope === 'games_left') return { games: left, label: `every ${noun} left` };
-  if (scope === 'next_week' && left.length > 0) {
-    const next = Math.min(...left.map((g) => g.week ?? Infinity));
+  if (scope === 'next_week') {
+    const weeks = left.flatMap((g) => (typeof g.week === 'number' ? [g.week] : []));
+    if (weeks.length === 0) return { games: [], label: `every ${noun} of the next week` };
+    const next = Math.min(...weeks);
     return { games: left.filter((g) => g.week === next), label: `every ${noun} of week ${next}` };
   }
-  if (scope === 'next_week') return { games: [], label: `every ${noun} left` };
   return {
     games,
     label: `every ${noun} of the season, the games already played included`,

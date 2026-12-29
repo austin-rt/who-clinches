@@ -28,6 +28,7 @@ describe('findPresetScenario', () => {
     ['What if the home team wins every game left?', { scenario: 'home_wins', scope: 'games_left' }],
     ['What if all road teams win in week 17?', { scenario: 'away_wins', week: 17 }],
     ['What if all home teams won last week?', null],
+    ['What if all home teams win today?', null],
     ['What if we flip every result this week?', null],
     ['What if every home team wins and every road team loses?', null],
   ])('reads %s', (message, expected) => {

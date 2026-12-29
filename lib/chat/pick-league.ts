@@ -42,10 +42,10 @@ export const askWhichTeam = (couldBe: string[]): string =>
 
 const ASKS_FOR_LOSSES =
   /\b(home|road|away|visiting) (team|side)s?(\s+(?!(win|wins|won|winning|beat|beats|never|not|no)\b)\w+){0,4}\s+los(e|es|t|ing)\b/i;
-const NEXT_WEEK = /\b(this|next) week(end)?\b|\b(tonight|today|tomorrow)\b/i;
+const NEXT_WEEK = /\b(this|next) week(end)?\b/i;
 const WEEK_NUMBER = /\bweek (\d+)\b/i;
 const GAMES_LEFT = /\b(remaining|left|rest of|from now on)\b/i;
-const LAST_WEEK = /\blast week(end)?\b/i;
+const LAST_WEEK_OR_ONE_DAY = /\blast week(end)?\b|\b(tonight|today|tomorrow)\b/i;
 const OPPOSITE: Record<string, string> = { home_wins: 'away_wins', away_wins: 'home_wins' };
 
 export interface PresetChoice {
@@ -56,7 +56,7 @@ export interface PresetChoice {
 
 export const findPresetScenario = (message: string): PresetChoice | null => {
   const found = WHOLE_SEASON_SCENARIOS.filter(([, pattern]) => pattern.test(message));
-  if (found.length !== 1 || LAST_WEEK.test(message)) return null;
+  if (found.length !== 1 || LAST_WEEK_OR_ONE_DAY.test(message)) return null;
   const [named] = found[0];
   const scenario = ASKS_FOR_LOSSES.test(message) ? OPPOSITE[named] : named;
   if (!scenario) return null;
