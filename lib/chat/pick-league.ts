@@ -39,9 +39,18 @@ export const WHICH_TEAM_QUESTION = 'Which team do you mean:';
 export const askWhichTeam = (couldBe: string[]): string =>
   `${WHICH_TEAM_QUESTION} ${couldBe.slice(0, -1).join(', ')} or ${couldBe.at(-1)}?`;
 
+const ASKS_FOR_LOSSES = /\blos(e|es|t|ing)\b/i;
+const NARROWER_THAN_A_SEASON =
+  /\b(this|next|last) week(end)?\b|\bweek \d+\b|\b(remaining|left|rest of|from now on|tonight|today|tomorrow)\b/i;
+const OPPOSITE: Record<string, string> = { home_wins: 'away_wins', away_wins: 'home_wins' };
+
 export const findWholeSeasonScenario = (message: string): string | null => {
+  if (NARROWER_THAN_A_SEASON.test(message)) return null;
   const found = WHOLE_SEASON_SCENARIOS.filter(([, pattern]) => pattern.test(message));
-  return found.length === 1 ? found[0][0] : null;
+  if (found.length !== 1) return null;
+  const [scenario] = found[0];
+  if (!ASKS_FOR_LOSSES.test(message)) return scenario;
+  return OPPOSITE[scenario] ?? null;
 };
 
 const REFERS_BACK = /\b(they|them|their|theirs|that team|this team)\b/i;

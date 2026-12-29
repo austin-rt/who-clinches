@@ -433,8 +433,8 @@ export const POST = async (request: NextRequest) => {
     const choice = pickLeague(
       question,
       history
-        .slice(-HISTORY_LIMIT)
         .filter((m) => m.role === 'user')
+        .slice(-HISTORY_LIMIT)
         .map((m) => String(m.content).slice(0, MESSAGE_LIMIT)),
       conferenceHint,
       await getTeamMatcher()

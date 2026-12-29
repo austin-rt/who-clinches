@@ -81,6 +81,23 @@ describe('the free models', () => {
     expect((await ask()).text).toBe('From the other one');
   });
 
+  it('fail without saying the models rest when both are cut off at their limit', async () => {
+    mockFetch.mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          choices: [{ message: { content: 'Alabama is' }, finish_reason: 'length' }],
+        })
+      )
+    );
+
+    const failure = await ask().catch((error: unknown) => error);
+
+    expect([failure instanceof Error, failure instanceof ModelsRestingError]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
   it('answer from the other provider, resting none, when the first is cut off at its limit', async () => {
     refuseWith(() =>
       Response.json({ choices: [{ message: { content: 'Alabama is' }, finish_reason: 'length' }] })

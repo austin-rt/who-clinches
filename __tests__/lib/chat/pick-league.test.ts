@@ -11,6 +11,10 @@ describe('findWholeSeasonScenario', () => {
     ['What if there are no upsets all season?', 'favorites_win'],
     ['What if the home team Alabama loses?', null],
     ['What if every game left is a coin flip?', null],
+    ['What if all home teams lose?', 'away_wins'],
+    ['What if every road team loses?', 'home_wins'],
+    ['What if all home teams win this week?', null],
+    ['What if the home team wins every game left?', null],
     ['What if every home team wins and every road team loses?', null],
   ])('reads %s as %s', (message, expected) => {
     expect(findWholeSeasonScenario(message)).toBe(expected);

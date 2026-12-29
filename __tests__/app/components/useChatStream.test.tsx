@@ -118,6 +118,21 @@ describe('useChatStream', () => {
     ]);
   });
 
+  it('gives the answers to two messages sent in one millisecond their own ids', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(1_000);
+    const { result, receive, finish } = openChat();
+    await receive({ type: 'delta', text: 'Alabama leads.' });
+    await finish();
+
+    act(() => void result.current.sendMessage('And the Big Ten?'));
+    await receive({ type: 'delta', text: 'Ohio State leads.' });
+    await finish();
+
+    const answers = result.current.messages.filter((m) => m.role === 'assistant');
+    expect(new Set(answers.map((m) => m.id)).size).toBe(2);
+    jest.restoreAllMocks();
+  });
+
   it('says the chat is resting with no error in the chat', async () => {
     const { result, receive, getTexts } = openChat();
 

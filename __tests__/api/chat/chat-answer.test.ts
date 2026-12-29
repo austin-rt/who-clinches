@@ -224,6 +224,28 @@ describe('POST /api/chat', () => {
     expect(getLoadedConferences()).toEqual(['b1g']);
   });
 
+  it('reads a team from the last ten questions, with the answers between them', async () => {
+    lastAddress += 1;
+    const history = [
+      { role: 'user', content: 'How did Ohio State do?' },
+      { role: 'assistant', content: 'They finished 12-1.' },
+      ...Array.from({ length: 5 }, () => [
+        { role: 'user', content: 'And then?' },
+        { role: 'assistant', content: 'Nothing else.' },
+      ]).flat(),
+    ];
+    const response = await POST(
+      new NextRequest('https://example.com/api/chat', {
+        method: 'POST',
+        headers: { 'x-forwarded-for': `203.0.113.${lastAddress}` },
+        body: JSON.stringify({ message: 'What if they lose?', conferenceHint: 'sec', history }),
+      })
+    );
+    await response.text();
+
+    expect(getLoadedConferences()).toEqual(['b1g']);
+  });
+
   it.each([
     ['comes before the last ten', ['How did Ohio State do?', ...Array(10).fill('And then?')]],
     ['names it past its first 500 characters', [`${'a '.repeat(250)}How did Ohio State do?`]],

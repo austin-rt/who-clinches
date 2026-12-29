@@ -33,6 +33,7 @@ export const useChatStream = ({
 
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<string[]>([]);
+  const bubbleCountRef = useRef(0);
 
   useEffect(
     () => () => {
@@ -53,7 +54,6 @@ export const useChatStream = ({
       setProviderLimit(false);
 
       let assistantId = '';
-      let bubbleCount = 0;
       let hasText = false;
 
       const doFetch = async (): Promise<void> => {
@@ -139,8 +139,8 @@ export const useChatStream = ({
               if (needsNewBubble) {
                 needsNewBubble = false;
                 setShowTyping(false);
-                bubbleCount += 1;
-                assistantId = `assistant-${Date.now()}-${bubbleCount}`;
+                bubbleCountRef.current += 1;
+                assistantId = `assistant-${Date.now()}-${bubbleCountRef.current}`;
                 const id = assistantId;
                 setMessages((prev) => [...prev, { id, role: 'assistant', content: data.text }]);
               } else {

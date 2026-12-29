@@ -215,5 +215,7 @@ export const askFreeModel = async (
       );
     }
   }
-  throw new ModelsRestingError((await getModelsRestSeconds()) || DEFAULT_REST_SECONDS);
+  const restSeconds = await getModelsRestSeconds();
+  if (restSeconds === 0) throw new Error('No free model gave a full answer');
+  throw new ModelsRestingError(restSeconds);
 };
