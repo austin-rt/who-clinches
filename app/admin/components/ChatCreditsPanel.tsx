@@ -250,12 +250,17 @@ export default function ChatCreditsPanel({
       <div className="grid grid-cols-2 gap-4 text-sm md:grid-cols-3">
         <Stat label="Donations" value={creditStats.totalDonations} />
         <Stat label="Donation Total" value={`$${creditStats.totalDonationAmount.toFixed(2)}`} />
-        {creditStats.restingProviders.map(({ name, until }) => (
-          <div key={name} className="bg-warning/20 rounded px-3 py-2 text-xs text-base-content">
-            {PROVIDER_NAMES[name]} resting until {shortDateTime(until)}
-          </div>
-        ))}
       </div>
+
+      {creditStats.restingProviders.length > 0 && (
+        <div className="mt-3 space-y-2">
+          {creditStats.restingProviders.map(({ name, until }) => (
+            <div key={name} className="bg-warning/20 rounded px-3 py-2 text-xs text-base-content">
+              {PROVIDER_NAMES[name]} resting until {shortDateTime(until)}
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="mt-3 overflow-x-auto">
         <table className="table table-xs">
