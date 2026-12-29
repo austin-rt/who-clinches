@@ -44,7 +44,8 @@ const ASKS_FOR_LOSSES =
   /\b(home|road|away|visiting) (team|side)s?(\s+(?!(win|wins|won|winning|beat|beats|never|not|no)\b)\w+){0,4}\s+los(e|es|t|ing)\b/i;
 const NEXT_WEEK = /\b(this|next) week(end)?\b/i;
 const WEEK_NUMBER = /\bweek (\d+)\b/i;
-const GAMES_LEFT = /\b(remaining|left|rest of|from now on)\b/i;
+const GAMES_LEFT =
+  /\b(remaining|left|rest of|from now on|from here|going forward|(win|wins|lose|loses) out)\b/i;
 const LAST_WEEK_OR_ONE_DAY = /\blast week(end)?\b|\b(tonight|today|tomorrow)\b/i;
 const OPPOSITE: Record<string, string> = { home_wins: 'away_wins', away_wins: 'home_wins' };
 
@@ -66,7 +67,7 @@ export const findPresetScenario = (message: string): PresetChoice | null => {
   if (NEXT_WEEK.test(message)) scope = 'next_week';
   if (scenario in OPPOSITE) {
     if (week) return { scenario, week: Number(week[1]) };
-    return scope ? { scenario, scope } : { scenario };
+    return { scenario, scope: scope ?? 'season' };
   }
   const coversGamesLeft = scenario === 'favorites_win' && scope === 'games_left';
   return (!week && !scope) || coversGamesLeft ? { scenario } : null;

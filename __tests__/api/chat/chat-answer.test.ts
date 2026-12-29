@@ -436,7 +436,7 @@ describe('POST /api/chat', () => {
     });
   });
 
-  it('keeps the games the model asks for when the question names none', async () => {
+  it('sets every game of the season when the question names no games, whatever the model asks for', async () => {
     jest.mocked(tryLoadConferenceData).mockResolvedValueOnce({
       conf: 'sec',
       season: 2025,
@@ -470,6 +470,7 @@ describe('POST /api/chat', () => {
     await ask('What if every home team wins?', 'sec');
 
     expect(jest.mocked(runConferenceSimulation).mock.calls[0][0].overrides).toEqual({
+      played: { homeScore: 29, awayScore: 28 },
       left: { homeScore: 25, awayScore: 24 },
     });
   });
