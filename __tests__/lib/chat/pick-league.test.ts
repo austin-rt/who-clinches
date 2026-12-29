@@ -14,6 +14,8 @@ describe('findPresetScenario', () => {
     ['What if every game left is a coin flip?', null],
     ['What if all home teams lose?', { scenario: 'away_wins' }],
     ['What if every road team loses?', { scenario: 'home_wins' }],
+    ['What if the home teams had all lost?', { scenario: 'away_wins' }],
+    ['What if all home teams win, does Alabama lose the SEC?', { scenario: 'home_wins' }],
     ['What if all home teams win this week?', { scenario: 'home_wins', scope: 'next_week' }],
     ['What if the home team wins every game left?', { scenario: 'home_wins', scope: 'games_left' }],
     ['What if all road teams win in week 17?', { scenario: 'away_wins', week: 17 }],
