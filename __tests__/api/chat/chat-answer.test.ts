@@ -373,6 +373,44 @@ describe('POST /api/chat', () => {
     });
   });
 
+  it('keeps the games the model asks for when the question names none', async () => {
+    jest.mocked(tryLoadConferenceData).mockResolvedValueOnce({
+      conf: 'sec',
+      season: 2025,
+      games: [
+        {
+          _id: 'played',
+          conferenceGame: true,
+          completed: true,
+          week: 1,
+          home: { teamId: 'a', score: 7 },
+          away: { teamId: 'g', score: 28 },
+        },
+        {
+          _id: 'left',
+          conferenceGame: true,
+          completed: false,
+          week: 2,
+          home: { teamId: 'g' },
+          away: { teamId: 'a' },
+          predictedScore: { home: 20, away: 24 },
+        },
+      ],
+      teams: [],
+      standings: [],
+      championship: [],
+    } as unknown as Awaited<ReturnType<typeof tryLoadConferenceData>>);
+    mockAsk.mockResolvedValueOnce(
+      callTool('simulate_scenario', '{"scenario":"away_wins","scope":"games_left"}')
+    );
+
+    await ask('What if every home team wins?', 'sec');
+
+    expect(jest.mocked(runConferenceSimulation).mock.calls[0][0].overrides).toEqual({
+      left: { homeScore: 25, awayScore: 24 },
+    });
+  });
+
   it('sets only the games left when the question asks for them', async () => {
     jest.mocked(tryLoadConferenceData).mockResolvedValueOnce({
       conf: 'sec',

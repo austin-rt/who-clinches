@@ -853,7 +853,7 @@ export const POST = async (request: NextRequest) => {
       } catch {
         return 'The arguments were not valid JSON. Call the tool again with valid JSON.';
       }
-      if (preset && name.startsWith('simulate_')) input = { ...preset };
+      if (preset && name.startsWith('simulate_')) input = { ...input, ...preset };
 
       let result = 'Unknown tool';
       if (name === 'simulate_scenario' && confData && conf) {
