@@ -753,6 +753,53 @@ describe('POST /api/chat', () => {
       expect(mockAsk.mock.calls[0][2]).toBe(required);
     });
 
+    const askAfter = async (message: string, page: string, history: object[]) => {
+      lastAddress += 1;
+      const response = await POST(
+        new NextRequest('https://example.com/api/chat', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': `203.0.113.${lastAddress}` },
+          body: JSON.stringify({ message, conferenceHint: page, history }),
+        })
+      );
+      return response.text();
+    };
+
+    it('keeps the what-if through two which-team questions', async () => {
+      await askAfter('LSU', 'mac', [
+        { role: 'user', content: 'What if the Tigers lose?' },
+        {
+          role: 'assistant',
+          content: 'Which team do you mean: LSU (SEC), Clemson (ACC) or Auburn (SEC)?',
+        },
+        { role: 'user', content: 'SEC' },
+        { role: 'assistant', content: 'Which team do you mean: LSU (SEC) or Auburn (SEC)?' },
+      ]);
+
+      expect(mockAsk.mock.calls[0][2]).toBe('simulate_scenario');
+    });
+
+    it('reads a longer question that names an offered team on its own', async () => {
+      await askAfter('How did LSU do in its last game of the season?', 'sec', [
+        { role: 'user', content: 'What if the Tigers lose?' },
+        { role: 'assistant', content: 'Which team do you mean: LSU (SEC) or Auburn (SEC)?' },
+      ]);
+
+      expect(mockAsk.mock.calls[0][2]).toBeUndefined();
+    });
+
+    it('answers a new question asked in place of naming the team', async () => {
+      const body = await askAfter('How did Alabama do?', 'sec', [
+        { role: 'user', content: 'What if the Tigers lose?' },
+        { role: 'assistant', content: 'Which team do you mean: LSU (SEC) or Auburn (SEC)?' },
+      ]);
+
+      expect([body.includes('Which team do you mean'), mockAsk.mock.calls.length]).toEqual([
+        false,
+        1,
+      ]);
+    });
+
     it('offers the simulator once it knows which', async () => {
       await ask('What if Clemson wins out?', 'acc');
 

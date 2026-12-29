@@ -202,20 +202,24 @@ export const askFreeModel = async (
   const providers = getProviders();
   if (Math.random() < 0.5) providers.reverse();
 
+  const waits: number[] = [];
   for (const provider of providers) {
-    if ((await getRestSeconds(provider)) > 0) continue;
+    const resting = await getRestSeconds(provider);
+    if (resting > 0) {
+      waits.push(resting);
+      continue;
+    }
     try {
       return await askProvider(provider, messages, tools, requiredTool, signal);
     } catch (error) {
       if (signal?.aborted) throw error;
       await logError(error, { action: 'chat-model-refused', provider: provider.name });
-      await rest(
-        provider,
-        error instanceof ProviderRefusal ? error.restSeconds : SHORT_REST_SECONDS
-      );
+      const seconds = error instanceof ProviderRefusal ? error.restSeconds : SHORT_REST_SECONDS;
+      waits.push(seconds);
+      await rest(provider, seconds);
     }
   }
-  const restSeconds = await getModelsRestSeconds();
-  if (restSeconds === 0) throw new Error('No free model gave a full answer');
-  throw new ModelsRestingError(restSeconds);
+  if (waits.length === 0) throw new ModelsRestingError(DEFAULT_REST_SECONDS);
+  if (waits.some((seconds) => seconds === 0)) throw new Error('No free model gave a full answer');
+  throw new ModelsRestingError(Math.min(...waits));
 };

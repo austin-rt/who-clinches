@@ -350,17 +350,30 @@ const getStandings = async (league: unknown): Promise<string> => {
   return data ? formatConferenceContext(data) : 'That conference could not be loaded.';
 };
 
+const ANSWER_WORD_LIMIT = 4;
+
+const answersWhichTeam = (message: string, reply: string): boolean => {
+  if (!reply.startsWith(WHICH_TEAM_QUESTION)) return false;
+  const offered = reply.slice(WHICH_TEAM_QUESTION.length).toLowerCase();
+  const words = message.toLowerCase().match(/[a-z&]+/g) ?? [];
+  return (
+    words.length <= ANSWER_WORD_LIMIT &&
+    words.some((word) => word.length > 2 && new RegExp(`\\b${word}\\b`).test(offered))
+  );
+};
+
 const withQuestionAnswered = (
   message: string,
   history: ChatRequestBody['history'] = []
 ): string => {
-  const [lastReply] = history.slice(-1);
-  const earlier = history.findLast((m) => m.role === 'user');
-  const answersWhichTeam =
-    lastReply?.role === 'assistant' && String(lastReply.content).startsWith(WHICH_TEAM_QUESTION);
-  return answersWhichTeam && earlier
-    ? `${String(earlier.content).slice(0, MESSAGE_LIMIT)} ${message}`
-    : message;
+  const parts = [message];
+  for (let i = history.length - 1; i >= 1; i -= 2) {
+    const [asked, reply] = [history[i - 1], history[i]];
+    if (asked.role !== 'user' || reply.role !== 'assistant') break;
+    if (!answersWhichTeam(parts[0], String(reply.content))) break;
+    parts.unshift(String(asked.content).slice(0, MESSAGE_LIMIT));
+  }
+  return parts.join(' ');
 };
 
 const describeSubject = ({ conf, wantsNfl, teams }: LeagueChoice): string => {

@@ -81,6 +81,15 @@ describe('the free models', () => {
     expect((await ask()).text).toBe('From the other one');
   });
 
+  it('say the models rest when both refuse, with no rest stored', async () => {
+    mockZadd.mockImplementation(() => Promise.resolve(0));
+    mockFetch.mockImplementation(() => Promise.resolve(new Response('{}', { status: 429 })));
+
+    const failure = await ask().catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ModelsRestingError);
+  });
+
   it('fail without saying the models rest when both are cut off at their limit', async () => {
     mockFetch.mockImplementation(() =>
       Promise.resolve(
