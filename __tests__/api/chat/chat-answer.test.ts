@@ -200,6 +200,23 @@ describe('POST /api/chat', () => {
     expect(getLoadedConferences()).toEqual(conferences);
   });
 
+  it('tells the model about the college team the question names', async () => {
+    jest.mocked(tryLoadConferenceData).mockResolvedValueOnce({
+      conf: 'b1g',
+      season: 2025,
+      games: [],
+      teams: [{ _id: '2', shortDisplayName: 'Ohio State' }],
+      standings: [
+        { teamId: '2', displayName: 'Ohio State', rank: 1, confRecord: { wins: 0, losses: 0 } },
+      ],
+      championship: [],
+    } as unknown as Awaited<ReturnType<typeof tryLoadConferenceData>>);
+
+    await ask('How did Ohio State do?');
+
+    expect(getQuestionSent()).toContain('Asked about Ohio State:');
+  });
+
   it('loads the conference of the team an earlier question named', async () => {
     await ask('What if they lose?', 'sec', ['How did Ohio State do?']);
 

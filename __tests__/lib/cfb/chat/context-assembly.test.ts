@@ -61,12 +61,12 @@ const PLAYED = [
   }),
 ];
 
-const describeSeason = async (games: Game[]): Promise<string> => {
+const describeSeason = async (games: Game[], askedIds: string[] = []): Promise<string> => {
   jest.mocked(getTeams).mockResolvedValue({ SEC: TEAMS });
   jest.mocked(getGames).mockResolvedValue(games);
   const data = await tryLoadConferenceData('sec');
   if (!data) throw new Error('The conference did not load');
-  return formatConferenceContext(data);
+  return formatConferenceContext(data, askedIds);
 };
 
 describe('formatConferenceContext', () => {
@@ -74,6 +74,15 @@ describe('formatConferenceContext', () => {
     expect(await describeSeason(PLAYED)).toContain(
       '\n1. Alabama: 2-1 overall, 2-0 in the conference. '
     );
+  });
+
+  it('starts with the place, records and games of a team the question names', async () => {
+    const text = await describeSeason(PLAYED, [String(AUBURN.id)]);
+    expect(
+      text.startsWith(
+        'Asked about Auburn: place 3 of 3 in the conference standings. 0-2 overall, 0-2 in the conference. Last game: lost to Georgia 30-3'
+      )
+    ).toBe(true);
   });
 
   it('counts a loss outside the conference as the last game', async () => {
@@ -121,14 +130,15 @@ describe('formatConferenceContext', () => {
     });
   });
 
-  it('says a conference has no divisions', async () => {
+  it('says a conference has no divisions, and who is first and last', async () => {
     expect(await describeSeason(PLAYED)).toContain(
-      'The conference has no divisions. First in the standings: Alabama.'
+      'The conference has no divisions. First in the standings: Alabama. Last in the standings: Auburn.'
     );
   });
 
   describe('with divisions', () => {
     let text: string;
+    let data: Awaited<ReturnType<typeof tryLoadConferenceData>>;
 
     beforeEach(async () => {
       const [madison, state, troy, arkansas] = [
@@ -147,8 +157,14 @@ describe('formatConferenceContext', () => {
           makeGame(4, [arkansas, null], [troy, null]),
         ]);
 
-      const data = await tryLoadConferenceData('sunbelt');
+      data = await tryLoadConferenceData('sunbelt');
       text = formatConferenceContext(data!);
+    });
+
+    it('gives a team the question names its place in its division', () => {
+      expect(formatConferenceContext(data!, ['2'])).toContain(
+        'Asked about Georgia State: place 2 of 2 in the East division standings.'
+      );
     });
 
     it('names a team out of its division, whatever the other division does', () => {
@@ -157,6 +173,10 @@ describe('formatConferenceContext', () => {
 
     it('does not say there are none', () => {
       expect(text).not.toContain('no divisions');
+    });
+
+    it('names no team last across divisions', () => {
+      expect(text).not.toContain('Last in the standings');
     });
   });
 
@@ -342,6 +362,14 @@ describe('formatConferenceContext', () => {
       expect(formatConferenceContext(data!)).toContain(`First in the standings: ${first}.`);
     }
   );
+
+  it('gives a team the question names no place before the first conference game', async () => {
+    const text = await describeSeason(
+      [PLAYED[3], makeGame(5, [ALABAMA, null], [AUBURN, null])],
+      [String(ALABAMA.id)]
+    );
+    expect(text.startsWith('Asked about Alabama: 0-1 overall, 0-0 in the conference.')).toBe(true);
+  });
 
   it('puts nobody first before the first conference game', async () => {
     const text = await describeSeason([PLAYED[3], makeGame(5, [ALABAMA, null], [AUBURN, null])]);

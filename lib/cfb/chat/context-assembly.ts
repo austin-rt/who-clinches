@@ -259,19 +259,45 @@ const formatTitleRace = (data: ConferenceData): string => {
     .join('\n');
 };
 
-const formatStandings = (data: ConferenceData): string => {
-  const { games, teams, standings, championship } = data;
+const describeTeams = ({ games, teams }: ConferenceData) => {
   const names = new Map(teams.map((t) => [t._id, t.shortDisplayName]));
   const getSideName = (side: GameLean['home']) => getName(names, side);
   const regular = games.filter(isRegularSeason);
   const played = games.filter((g) => g.completed);
-  const hasStarted = played.some((g) => g.conferenceGame);
+  return {
+    names,
+    hasStarted: played.some((g) => g.conferenceGame),
+    getRecord: (s: StandingEntry) =>
+      `${getOverallRecord(s.teamId, played)} overall, ${s.confRecord.wins}-${s.confRecord.losses} in the conference.`,
+    getGames: (s: StandingEntry) =>
+      `Last game: ${formatLastGame(regular, s.teamId, getSideName)}. ${formatGamesLeft(regular, s.teamId, getSideName)}.`,
+  };
+};
+
+const formatAskedTeams = (data: ConferenceData, askedIds: string[]): string => {
+  const { names, hasStarted, getRecord, getGames } = describeTeams(data);
+  const { standings } = data;
+  return standings
+    .filter((s) => askedIds.includes(s.teamId))
+    .map((s) => {
+      const group = standings.filter((o) => o.division === s.division);
+      const scope = s.division ? `${s.division} division` : 'conference';
+      const place = hasStarted
+        ? ` place ${s.rank} of ${group.length} in the ${scope} standings.`
+        : '';
+      return `Asked about ${names.get(s.teamId) ?? s.displayName}:${place} ${getRecord(s)} ${getGames(s)}`;
+    })
+    .join('\n');
+};
+
+const formatStandings = (data: ConferenceData): string => {
+  const { standings, championship } = data;
+  const { names, hasStarted, getRecord, getGames } = describeTeams(data);
   const lines = standings.map((s) => {
-    const record = `${getOverallRecord(s.teamId, played)} overall, ${s.confRecord.wins}-${s.confRecord.losses} in the conference`;
     const reason = s.explainPosition ? ` ${s.explainPosition}` : '';
     const division = s.division ? `${s.division} ` : '';
     const place = hasStarted ? `${division}${s.rank}. ` : '';
-    return `${place}${names.get(s.teamId) ?? s.displayName}: ${record}.${reason} Last game: ${formatLastGame(regular, s.teamId, getSideName)}. ${formatGamesLeft(regular, s.teamId, getSideName)}.`;
+    return `${place}${names.get(s.teamId) ?? s.displayName}: ${getRecord(s)}${reason} ${getGames(s)}`;
   });
   if (!hasStarted) {
     return `No conference game has been played yet, so nobody leads. The teams, in no order:\n${lines.join('\n')}`;
@@ -287,8 +313,16 @@ const formatStandings = (data: ConferenceData): string => {
   const firstPlace = standings
     .filter((s) => s.rank === 1)
     .map((s) => `${names.get(s.teamId) ?? s.displayName}${s.division ? ` (${s.division})` : ''}`);
-  const divisions = standings.some((s) => s.division) ? '' : 'The conference has no divisions. ';
-  return `${divisions}First in the standings: ${firstPlace.join(', ')}. Winning or losing the championship game does not change the order.\n\nStandings from the games already played, ties broken with the official tiebreakers:\n${lines.join('\n')}${matchup}`;
+  const hasDivisions = standings.some((s) => s.division);
+  const divisions = hasDivisions ? '' : 'The conference has no divisions. ';
+  const lastRank = Math.max(...standings.map((s) => s.rank));
+  const lastPlace = hasDivisions
+    ? ''
+    : ` Last in the standings: ${standings
+        .filter((s) => s.rank === lastRank)
+        .map((s) => names.get(s.teamId) ?? s.displayName)
+        .join(', ')}.`;
+  return `${divisions}First in the standings: ${firstPlace.join(', ')}.${lastPlace} Winning or losing the championship game does not change the order.\n\nStandings from the games already played, ties broken with the official tiebreakers:\n${lines.join('\n')}${matchup}`;
 };
 
 const describeTitleGame = (
@@ -346,10 +380,11 @@ const formatGames = (data: ConferenceData): string => {
     .join('\n\n');
 };
 
-export const formatConferenceContext = (data: ConferenceData): string => {
+export const formatConferenceContext = (data: ConferenceData, askedIds: string[] = []): string => {
   const { name } = CFB_CONFERENCE_METADATA[data.conf];
   const hasStarted = data.games.some((g) => g.completed && g.conferenceGame);
   return [
+    formatAskedTeams(data, askedIds),
     `${name} football, ${data.season} season. Bowl and playoff games are not in these records or results, and neither is who is in or out of the College Football Playoff.`,
     formatStandings(data),
     hasStarted ? formatTitleRace(data) : '',

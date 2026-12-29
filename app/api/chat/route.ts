@@ -511,7 +511,13 @@ export const POST = async (request: NextRequest) => {
       confData = data;
 
       if (data) {
-        contextParts.push(formatConferenceContext(data), buildTeamReferenceContext(data.teams));
+        contextParts.push(
+          formatConferenceContext(
+            data,
+            teams.map((t) => String(t.id))
+          ),
+          buildTeamReferenceContext(data.teams)
+        );
       } else {
         contextParts.push(
           `The ${confMeta.name} games and standings could not be loaded. Say so if the question needs them.`
