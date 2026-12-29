@@ -350,14 +350,14 @@ const getStandings = async (league: unknown): Promise<string> => {
   return data ? formatConferenceContext(data) : 'That conference could not be loaded.';
 };
 
-const WORDS_AROUND_A_TEAM = ['the', 'i', 'mean', 'meant', 'team', 'please'];
+const WORDS_AROUND_A_TEAM = ['the', 'i', 'mean', 'meant', 'team', 'please', 'of', 'from', 'one'];
 
-const answersWhichTeam = (message: string, reply: string): boolean => {
+const answersWhichTeam = (message: string, reply: string, asked: string): boolean => {
   if (!reply.startsWith(WHICH_TEAM_QUESTION)) return false;
-  const offered = reply.slice(WHICH_TEAM_QUESTION.length).toLowerCase();
+  const named = `${reply.slice(WHICH_TEAM_QUESTION.length)} ${asked}`.toLowerCase();
   const words = message.toLowerCase().match(/[a-z&]+/g) ?? [];
-  const isOffered = (word: string) => new RegExp(`\\b${word}\\b`).test(offered);
-  return words.every((word) => WORDS_AROUND_A_TEAM.includes(word) || isOffered(word));
+  const isNamed = (word: string) => new RegExp(`\\b${word}\\b`).test(named);
+  return words.every((word) => WORDS_AROUND_A_TEAM.includes(word) || isNamed(word));
 };
 
 const withQuestionAnswered = (
@@ -369,7 +369,7 @@ const withQuestionAnswered = (
   for (let i = recent.length - 1; i >= 1; i -= 2) {
     const [asked, reply] = [recent[i - 1], recent[i]];
     if (asked.role !== 'user' || reply.role !== 'assistant') break;
-    if (!answersWhichTeam(parts[0], String(reply.content))) break;
+    if (!answersWhichTeam(parts[0], String(reply.content), String(asked.content))) break;
     parts.unshift(String(asked.content).slice(0, MESSAGE_LIMIT));
   }
   return parts.join(' ');

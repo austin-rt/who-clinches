@@ -41,7 +41,7 @@ export const askWhichTeam = (couldBe: string[]): string =>
   `${WHICH_TEAM_QUESTION} ${couldBe.slice(0, -1).join(', ')} or ${couldBe.at(-1)}?`;
 
 const ASKS_FOR_LOSSES =
-  /\b(home|road|away|visiting) (team|side)s?(\s+(?!(win|wins|won|winning|beat|beats)\b)\w+){0,4}\s+los(e|es|t|ing)\b/i;
+  /\b(home|road|away|visiting) (team|side)s?(\s+(?!(win|wins|won|winning|beat|beats|never|not|no)\b)\w+){0,4}\s+los(e|es|t|ing)\b/i;
 const NEXT_WEEK = /\b(this|next) week(end)?\b|\b(tonight|today|tomorrow)\b/i;
 const WEEK_NUMBER = /\bweek (\d+)\b/i;
 const GAMES_LEFT = /\b(remaining|left|rest of|from now on)\b/i;

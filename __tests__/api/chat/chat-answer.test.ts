@@ -851,6 +851,18 @@ describe('POST /api/chat', () => {
       expect(mockAsk.mock.calls[0][2]).toBe('simulate_scenario');
     });
 
+    it.each(['LSU Tigers', 'the Tigers of LSU'])(
+      'keeps the what-if when the team is named as %s',
+      async (reply) => {
+        await askAfter(reply, 'sec', [
+          { role: 'user', content: 'What if the Tigers lose?' },
+          { role: 'assistant', content: 'Which team do you mean: LSU (SEC) or Auburn (SEC)?' },
+        ]);
+
+        expect(mockAsk.mock.calls[0][2]).toBe('simulate_scenario');
+      }
+    );
+
     it('reads a short question that names an offered team on its own', async () => {
       await askAfter('Did LSU win?', 'sec', [
         { role: 'user', content: 'What if the Tigers lose?' },
