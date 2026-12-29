@@ -11,8 +11,14 @@ const mockFindConfig = jest.fn();
 const mockEvalsha = jest.fn();
 const mockGetSeason = jest.fn();
 const mockGetMatcher = jest.fn();
+const mockLoadNfl = jest.fn();
 
 jest.mock('@/lib/cfb/helpers/team-index', () => ({ getTeamMatcher: () => mockGetMatcher() }));
+
+jest.mock('@/lib/nfl/chat/nfl-context', () => ({
+  ...jest.requireActual<typeof import('@/lib/nfl/chat/nfl-context')>('@/lib/nfl/chat/nfl-context'),
+  loadNflContext: () => mockLoadNfl(),
+}));
 
 jest.mock('next/server', () => ({
   ...jest.requireActual<typeof import('next/server')>('next/server'),
@@ -68,6 +74,7 @@ describe('POST /api/chat with the free messages used up', () => {
     };
     mockTake.mockResolvedValue([]);
     mockGetMatcher.mockResolvedValue(createTeamMatcher([]));
+    mockLoadNfl.mockResolvedValue('The NFL text');
     mockUpsert.mockResolvedValue({
       id: 'user-1',
       freeUsedInWindow: FREE_WINDOW_LIMIT,
@@ -137,7 +144,7 @@ describe('POST /api/chat with the free messages used up', () => {
     });
     mockTake.mockResolvedValue([{ freeUsedInWindow: 1, purchasedCredits: 0 }]);
     mockEvalsha.mockResolvedValue([1, FREE_WINDOW_LIMIT_PER_ADDRESS]);
-    mockGetMatcher.mockRejectedValue(new Error('teams unavailable'));
+    mockLoadNfl.mockRejectedValue(new Error('NFL games unavailable'));
 
     const response = await POST(makeRequest('', '203.0.113.5'));
 

@@ -4,9 +4,15 @@ import { tryLoadConferenceData } from '@/lib/cfb/chat/context-assembly';
 import { createTeamMatcher } from '@/lib/cfb/helpers/fuzzy-team-matcher';
 import { getTeamMatcher } from '@/lib/cfb/helpers/team-index';
 import { runConferenceSimulation } from '@/lib/cfb/runConferenceSimulation';
-import { askFreeModel, ModelsRestingError, type ModelAnswer } from '@/lib/chat/free-models';
-import { refundUsage } from '@/lib/chat/usage';
+import {
+  askFreeModel,
+  getModelsRestSeconds,
+  ModelsRestingError,
+  type ModelAnswer,
+} from '@/lib/chat/free-models';
+import { checkAndDeductUsage, refundUsage } from '@/lib/chat/usage';
 import { logError } from '@/lib/errorLogger';
+import { loadNflContext } from '@/lib/nfl/chat/nfl-context';
 import { NFL_SEASON } from '../../lib/nfl/chat/nfl-games';
 
 jest.mock('next/server', () => ({
@@ -166,6 +172,7 @@ describe('POST /api/chat', () => {
         ])
       );
     mockAsk.mockReset().mockResolvedValue(reply({ text: 'Alabama leads.' }));
+    jest.mocked(getModelsRestSeconds).mockResolvedValue(0);
   });
 
   afterAll(() => {
@@ -197,6 +204,15 @@ describe('POST /api/chat', () => {
     await ask('What if they lose?', 'sec', ['How did Ohio State do?']);
 
     expect(getLoadedConferences()).toEqual(['b1g']);
+  });
+
+  it.each([
+    ['comes before the last ten', ['How did Ohio State do?', ...Array(10).fill('And then?')]],
+    ['names it past its first 500 characters', [`${'a '.repeat(250)}How did Ohio State do?`]],
+  ])('reads no team from an earlier question that %s', async (_name, earlier) => {
+    await ask('What if they lose?', 'sec', earlier);
+
+    expect(getLoadedConferences()).toEqual(['sec']);
   });
 
   it.each([
@@ -476,8 +492,8 @@ describe('POST /api/chat', () => {
   });
 
   it('ends its clean-up when nothing could be loaded', async () => {
-    jest.mocked(getTeamMatcher).mockRejectedValueOnce(new Error('The teams are away'));
-    await post('Who leads?', 'sec');
+    jest.mocked(loadNflContext).mockRejectedValueOnce(new Error('The NFL games are away'));
+    await post('Who leads the AFC?', 'NFL');
     const cleaned = watchCleanUp();
     await letItRun();
 
@@ -554,6 +570,23 @@ describe('POST /api/chat', () => {
 
       expect([events[0], mockAsk.mock.calls.length]).toEqual([
         { type: 'delta', text: question },
+        0,
+      ]);
+    });
+
+    it('asks which team with no free message counted, while both models rest', async () => {
+      jest.mocked(getModelsRestSeconds).mockResolvedValue(600);
+
+      const events = await ask('Did the Tigers win?', 'mac');
+
+      expect([events, jest.mocked(checkAndDeductUsage).mock.calls.length]).toEqual([
+        [
+          {
+            type: 'delta',
+            text: 'Which team do you mean: LSU (SEC), Clemson (ACC) or Auburn (SEC)?',
+          },
+          { type: 'done' },
+        ],
         0,
       ]);
     });

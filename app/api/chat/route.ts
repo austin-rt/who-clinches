@@ -50,6 +50,9 @@ import { getSeasonByDate } from '@/lib/utils/getSeasonByDate';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const MESSAGE_LIMIT = 500;
+const HISTORY_LIMIT = 10;
+
 const WHAT_IF =
   /\b(what if|what (would )?happens? if|suppose|had (beaten|won|lost)|(wins?|won|loses?|lost) out|if\b.*\b(beats?|wins?|loses?))\b/i;
 
@@ -388,7 +391,7 @@ export const POST = async (request: NextRequest) => {
       return Response.json({ error: 'Message is required' }, { status: 400 });
     }
 
-    if (message.length > 500) {
+    if (message.length > MESSAGE_LIMIT) {
       return Response.json({ error: 'Message too long' }, { status: 400 });
     }
 
@@ -410,7 +413,19 @@ export const POST = async (request: NextRequest) => {
     const { chatUserId, setCookie } = getOrCreateChatIdentity(request);
     const personLimitOn = runtimeConfig.chatRateLimitOn;
 
-    const restSeconds = await getModelsRestSeconds();
+    const choice = pickLeague(
+      message,
+      history
+        .slice(-HISTORY_LIMIT)
+        .filter((m) => m.role === 'user')
+        .map((m) => String(m.content).slice(0, MESSAGE_LIMIT)),
+      conferenceHint,
+      await getTeamMatcher()
+    );
+    const { conf, wantsNfl, teams, couldBe } = choice;
+    const asksWhichTeam = couldBe.length > 0;
+
+    const restSeconds = asksWhichTeam ? 0 : await getModelsRestSeconds();
     if (restSeconds > 0) {
       return Response.json(
         { error: 'provider_limit', retryAfter: restSeconds },
@@ -420,7 +435,7 @@ export const POST = async (request: NextRequest) => {
 
     let usageResult: UsageResult | null = null;
     const address = process.env.VERCEL_ENV ? ip : null;
-    if (!isMaintainer && (address || personLimitOn)) {
+    if (!asksWhichTeam && !isMaintainer && (address || personLimitOn)) {
       usageResult = await checkAndDeductUsage(chatUserId, address, personLimitOn);
       if (!usageResult.allowed) {
         const headers: HeadersInit = {};
@@ -462,13 +477,6 @@ export const POST = async (request: NextRequest) => {
       }
     });
 
-    const choice = pickLeague(
-      message,
-      history.filter((m) => m.role === 'user').map((m) => String(m.content)),
-      conferenceHint,
-      await getTeamMatcher()
-    );
-    const { conf, wantsNfl, teams, couldBe } = choice;
     const subjectNote = describeSubject(choice);
 
     const confMeta = conf ? CFB_CONFERENCE_METADATA[conf] : null;
@@ -777,7 +785,7 @@ export const POST = async (request: NextRequest) => {
       ESPN_NFL_API_CATALOG;
     const messages: ModelMessage[] = [
       { role: 'system', content: systemWithCatalog },
-      ...history.slice(-10).map(
+      ...history.slice(-HISTORY_LIMIT).map(
         (m): ModelMessage => ({
           role: m.role === 'assistant' ? 'assistant' : 'user',
           content: String(m.content),
@@ -836,7 +844,7 @@ export const POST = async (request: NextRequest) => {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
 
         const answer = async (): Promise<string> => {
-          if (couldBe.length > 0) return askWhichTeam(couldBe);
+          if (asksWhichTeam) return askWhichTeam(couldBe);
           for (let round = 0; ; round++) {
             const reply = await askFreeModel(
               messages,
