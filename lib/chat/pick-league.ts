@@ -34,8 +34,10 @@ const WHOLE_SEASON_SCENARIOS: Array<[string, RegExp]> = [
   ['favorites_win', /\bno upsets?\b|\bchalk\b/i],
 ];
 
+export const WHICH_TEAM_QUESTION = 'Which team do you mean:';
+
 export const askWhichTeam = (couldBe: string[]): string =>
-  `Which team do you mean: ${couldBe.slice(0, -1).join(', ')} or ${couldBe.at(-1)}?`;
+  `${WHICH_TEAM_QUESTION} ${couldBe.slice(0, -1).join(', ')} or ${couldBe.at(-1)}?`;
 
 export const findWholeSeasonScenario = (message: string): string | null => {
   const found = WHOLE_SEASON_SCENARIOS.filter(([, pattern]) => pattern.test(message));

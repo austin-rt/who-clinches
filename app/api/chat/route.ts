@@ -38,6 +38,7 @@ import {
   ASKS_WHICH_TEAMS_CAN,
   askWhichTeam,
   findWholeSeasonScenario,
+  WHICH_TEAM_QUESTION,
   pickLeague,
   type LeagueChoice,
 } from '@/lib/chat/pick-league';
@@ -341,6 +342,19 @@ const getStandings = async (league: unknown): Promise<string> => {
   return data ? formatConferenceContext(data) : 'That conference could not be loaded.';
 };
 
+const withQuestionAnswered = (
+  message: string,
+  history: ChatRequestBody['history'] = []
+): string => {
+  const [lastReply] = history.slice(-1);
+  const earlier = history.findLast((m) => m.role === 'user');
+  const answersWhichTeam =
+    lastReply?.role === 'assistant' && String(lastReply.content).startsWith(WHICH_TEAM_QUESTION);
+  return answersWhichTeam && earlier
+    ? `${String(earlier.content).slice(0, MESSAGE_LIMIT)} ${message}`
+    : message;
+};
+
 const describeSubject = ({ conf, wantsNfl, teams }: LeagueChoice): string => {
   if (teams.length > 0) {
     return `College teams the user means: ${teams.map((t) => t.school).join(', ')}. Use the school name in every lookup and simulation.`;
@@ -415,8 +429,9 @@ export const POST = async (request: NextRequest) => {
     const { chatUserId, setCookie } = getOrCreateChatIdentity(request);
     const personLimitOn = runtimeConfig.chatRateLimitOn;
 
+    const question = withQuestionAnswered(message, history);
     const choice = pickLeague(
-      message,
+      question,
       history
         .slice(-HISTORY_LIMIT)
         .filter((m) => m.role === 'user')
@@ -507,8 +522,8 @@ export const POST = async (request: NextRequest) => {
 
     if (wantsNfl) {
       const [nflContext, ragChunks] = await Promise.all([
-        loadNflContext(message),
-        runtimeConfig.ragOn ? retrieveRelevantChunks(message, 'NFL') : Promise.resolve([]),
+        loadNflContext(question),
+        runtimeConfig.ragOn ? retrieveRelevantChunks(question, 'NFL') : Promise.resolve([]),
       ]);
       contextParts.push(nflContext);
       if (ragChunks.length > 0) contextParts.push(formatRagContext(ragChunks));
@@ -518,7 +533,7 @@ export const POST = async (request: NextRequest) => {
       const [data, ragChunks] = await Promise.all([
         tryLoadConferenceData(conf),
         runtimeConfig.ragOn
-          ? retrieveRelevantChunks(message, confMeta.cfbdId)
+          ? retrieveRelevantChunks(question, confMeta.cfbdId)
           : Promise.resolve([]),
       ]);
       confData = data;
@@ -794,8 +809,8 @@ export const POST = async (request: NextRequest) => {
     if (conf && confData) tools.unshift(simulateTool);
     const whatIfTool = conf ? simulateTool : simulateNflTool;
     const mustSimulate =
-      WHAT_IF.test(message) && !ASKS_WHICH_TEAMS_CAN.test(message) && tools.includes(whatIfTool);
-    const wholeSeason = mustSimulate ? findWholeSeasonScenario(message) : null;
+      WHAT_IF.test(question) && !ASKS_WHICH_TEAMS_CAN.test(question) && tools.includes(whatIfTool);
+    const wholeSeason = mustSimulate ? findWholeSeasonScenario(question) : null;
 
     const systemWithCatalog =
       systemPrompt +
@@ -814,7 +829,7 @@ export const POST = async (request: NextRequest) => {
       ),
       {
         role: 'user',
-        content: contextBlock ? `[Context]\n${contextBlock}\n\n[Question]\n${message}` : message,
+        content: contextBlock ? `[Context]\n${contextBlock}\n\n[Question]\n${question}` : question,
       },
     ];
 

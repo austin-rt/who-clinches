@@ -629,6 +629,34 @@ describe('POST /api/chat', () => {
       ]);
     });
 
+    it.each([
+      [
+        'runs',
+        'Which team do you mean: New York Giants or New York Jets?',
+        'simulate_nfl_scenario',
+      ],
+      ['does not run', 'The Giants are 8-5-1.', undefined],
+    ])('%s the simulator for a team named after the reply "%s"', async (_name, reply, required) => {
+      lastAddress += 1;
+      const response = await POST(
+        new NextRequest('https://example.com/api/chat', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': `203.0.113.${lastAddress}` },
+          body: JSON.stringify({
+            message: 'the Jets',
+            conferenceHint: 'NFL',
+            history: [
+              { role: 'user', content: 'What if New York loses?' },
+              { role: 'assistant', content: reply },
+            ],
+          }),
+        })
+      );
+      await response.text();
+
+      expect(mockAsk.mock.calls[0][2]).toBe(required);
+    });
+
     it('offers the simulator once it knows which', async () => {
       await ask('What if Clemson wins out?', 'acc');
 
