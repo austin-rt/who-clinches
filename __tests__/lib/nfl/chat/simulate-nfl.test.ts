@@ -96,6 +96,14 @@ describe('simulateNflScenario', () => {
     ]);
   });
 
+  it('names the division each division winner takes, and the wild cards', () => {
+    const [afc] = simulate({ scenario: 'favorites_win' }).split('\n');
+    expect([
+      /1\. Buffalo Bills [\d-]+ \(wins the AFC East\)/.test(afc),
+      /5\. [A-Za-z ]+ [\d-]+ \(wild card\)/.test(afc),
+    ]).toEqual([true, true]);
+  });
+
   it.each([
     ['the games left', { scope: 'games_left' as const }, 'every game left', [4, 5], []],
     ['the next week', { scope: 'next_week' as const }, 'every game of week 4', [4], []],

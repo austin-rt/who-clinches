@@ -17,7 +17,12 @@ import { formatRecord } from '@/lib/nfl/tiebreaker-rules/helpers';
 import type { GameTeam, NflGame, NflStandingEntry, NflTieLog } from '@/lib/nfl/types';
 
 export const formatProjection = (entries: NflStandingEntry[]): string =>
-  entries.map((e) => `${e.seed}. ${e.displayName} ${formatRecord(e.record)}`).join(', ');
+  entries
+    .map(
+      (e) =>
+        `${e.seed}. ${e.displayName} ${formatRecord(e.record)} (${e.isDivisionWinner ? `wins the ${e.division}` : 'wild card'})`
+    )
+    .join(', ');
 
 const formatForecast = (conference: string, entries: NflStandingEntry[]): string =>
   entries
