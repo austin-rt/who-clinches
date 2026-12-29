@@ -20,6 +20,7 @@ describe('findPresetScenario', () => {
     ['What if the home teams all lose?', { scenario: 'away_wins' }],
     ['What if all of the home teams lose?', { scenario: 'away_wins' }],
     ['What if all home teams in the SEC lose?', { scenario: 'away_wins' }],
+    ['What if all the home teams in week 3 lose?', { scenario: 'away_wins', week: 3 }],
     ['What if all home teams win and then Georgia lost?', { scenario: 'home_wins' }],
     ['What if all home teams win this week?', { scenario: 'home_wins', scope: 'next_week' }],
     ['What if the home team wins every game left?', { scenario: 'home_wins', scope: 'games_left' }],
