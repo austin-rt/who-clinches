@@ -866,7 +866,8 @@ export const POST = async (request: NextRequest) => {
         return 'The arguments were not valid JSON. Call the tool again with valid JSON.';
       }
       if (preset && name.startsWith('simulate_')) {
-        const { scope, week, ...rest } = input;
+        const { scope, week, overrides, ...asked } = input;
+        const rest = preset.scenario === 'favorites_win' ? asked : { ...asked, overrides };
         input =
           preset.scope || preset.week
             ? { ...rest, ...preset }

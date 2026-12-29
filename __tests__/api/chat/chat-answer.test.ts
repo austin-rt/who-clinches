@@ -13,6 +13,7 @@ import {
 import { checkAndDeductUsage, refundUsage } from '@/lib/chat/usage';
 import { logError } from '@/lib/errorLogger';
 import { loadNflContext } from '@/lib/nfl/chat/nfl-context';
+import { simulateNflScenario } from '@/lib/nfl/chat/simulate-nfl';
 import { retrieveRelevantChunks } from '@/lib/rag/retrieval';
 import { NFL_SEASON } from '../../lib/nfl/chat/nfl-games';
 
@@ -65,6 +66,13 @@ jest.mock('@/lib/cfb/chat/context-assembly', () => ({
 jest.mock('@/lib/cfb/runConferenceSimulation', () => ({
   runConferenceSimulation: jest.fn().mockResolvedValue({ standings: [], championship: [] }),
 }));
+
+jest.mock('@/lib/nfl/chat/simulate-nfl', () => {
+  const actual = jest.requireActual<typeof import('@/lib/nfl/chat/simulate-nfl')>(
+    '@/lib/nfl/chat/simulate-nfl'
+  );
+  return { ...actual, simulateNflScenario: jest.fn(actual.simulateNflScenario) };
+});
 
 jest.mock('@/lib/nfl/chat/nfl-context', () => ({
   ...jest.requireActual<typeof import('@/lib/nfl/chat/nfl-context')>('@/lib/nfl/chat/nfl-context'),
@@ -279,6 +287,32 @@ describe('POST /api/chat', () => {
 
     expect(mockAsk.mock.calls[0][2]).toBe(tool);
   });
+
+  it.each([
+    ['drops', 'What if there are no upsets all season?', undefined],
+    [
+      'keeps',
+      'What if every home team wins?',
+      [{ home_team: 'Bills', away_team: 'Jets', winner: 'Jets' }],
+    ],
+  ])(
+    '%s the picks the model adds to the scenario the question names',
+    async (_name, question, kept) => {
+      mockAsk.mockResolvedValueOnce(
+        callTool(
+          'simulate_nfl_scenario',
+          JSON.stringify({
+            scenario: 'favorites_win',
+            overrides: [{ home_team: 'Bills', away_team: 'Jets', winner: 'Jets' }],
+          })
+        )
+      );
+
+      await ask(question, 'NFL');
+
+      expect(jest.mocked(simulateNflScenario).mock.calls[0][0].overrides).toEqual(kept);
+    }
+  );
 
   it('gives the model the result of the NFL scenario it asks for', async () => {
     mockAsk.mockResolvedValueOnce(
