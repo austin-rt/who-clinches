@@ -155,7 +155,7 @@ const ChatDrawer = ({
     [input, isStreaming, pendingRef, setMessages, setInput, sendMessage]
   );
 
-  const inputDisabled = !!windowResetsAt || providerLimit;
+  const inputDisabled = !!windowResetsAt;
 
   return (
     <>

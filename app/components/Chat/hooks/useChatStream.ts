@@ -33,6 +33,7 @@ export const useChatStream = ({
 
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<string[]>([]);
+  const bubbleCountRef = useRef(0);
 
   useEffect(
     () => () => {
@@ -50,8 +51,10 @@ export const useChatStream = ({
       setIsStreaming(true);
       onMessageSent?.();
       setShowTyping(true);
+      setProviderLimit(false);
 
-      let assistantId = `assistant-${Date.now()}`;
+      let assistantId = '';
+      let hasText = false;
 
       const doFetch = async (): Promise<void> => {
         const controller = new AbortController();
@@ -110,18 +113,17 @@ export const useChatStream = ({
           throw new Error(body.error ?? 'Something went wrong');
         }
 
-        setShowTyping(false);
-        setMessages((prev) => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
-
         const reader = res.body?.getReader();
         if (!reader) throw new Error('No response stream');
 
         const decoder = new TextDecoder();
         let buffer = '';
-        let needsNewBubble = false;
+        let needsNewBubble = true;
+        let isFinished = false;
 
         while (true) {
           const { done, value } = await reader.read();
+          if (done && !isFinished) throw new Error('The answer was cut off');
           if (done) break;
 
           buffer += decoder.decode(value, { stream: true });
@@ -133,25 +135,25 @@ export const useChatStream = ({
             const data = JSON.parse(line.slice(6));
 
             if (data.type === 'delta') {
+              hasText = true;
               if (needsNewBubble) {
                 needsNewBubble = false;
                 setShowTyping(false);
-                assistantId = `assistant-${Date.now()}`;
-                setMessages((prev) => [
-                  ...prev,
-                  { id: assistantId, role: 'assistant', content: data.text },
-                ]);
+                bubbleCountRef.current += 1;
+                assistantId = `assistant-${Date.now()}-${bubbleCountRef.current}`;
+                const id = assistantId;
+                setMessages((prev) => [...prev, { id, role: 'assistant', content: data.text }]);
               } else {
+                const id = assistantId;
                 setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId ? { ...m, content: m.content + data.text } : m
-                  )
+                  prev.map((m) => (m.id === id ? { ...m, content: m.content + data.text } : m))
                 );
               }
             } else if (data.type === 'break') {
               needsNewBubble = true;
               setShowTyping(true);
             } else if (data.type === 'done') {
+              isFinished = true;
               dispatch(setIsMaintainer(!!data.maintainer));
               if (data.usage) {
                 const { windowResetsIn, ...rest } = data.usage;
@@ -162,8 +164,11 @@ export const useChatStream = ({
                   })
                 );
               }
+            } else if (data.type === 'resting') {
+              setProviderLimit(true);
+              throw new Error('__provider_limit__');
             } else if (data.type === 'error') {
-              throw new Error(data.error);
+              throw new Error('The answer failed');
             }
           }
         }
@@ -184,7 +189,9 @@ export const useChatStream = ({
             {
               id: `error-${Date.now()}`,
               role: 'assistant',
-              content: 'Sorry, something went wrong. Try again.',
+              content: hasText
+                ? 'The answer was cut off. Try again.'
+                : 'Sorry, something went wrong. Try again.',
             },
           ]);
         }

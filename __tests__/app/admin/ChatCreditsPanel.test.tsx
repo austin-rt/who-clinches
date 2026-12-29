@@ -13,7 +13,7 @@ const NO_STATS = {
   users: [],
   totalDonations: 0,
   totalDonationAmount: 0,
-  providerCooldownUntil: null,
+  restingProviders: [],
 };
 
 const onRefresh = jest.fn();

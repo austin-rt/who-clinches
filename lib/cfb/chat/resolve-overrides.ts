@@ -1,7 +1,9 @@
 import { getTeamMatcher } from '@/lib/cfb/helpers/team-index';
 import { tryLoadConferenceData, resolveTeamConference } from './context-assembly';
+import { identifyTeam } from './identify-team';
 import type { CFBConferenceAbbreviation } from '@/lib/cfb/constants';
 import type { GameLean } from '@/lib/types';
+import { calculateDefaultScores } from '@/lib/utils/getDefaultPick';
 
 interface OverrideInput {
   home_team: string;
@@ -26,27 +28,32 @@ interface ResolveResult {
   unresolvable: UnresolvableOverride[];
 }
 
-export const resolveOverrides = async (inputs: OverrideInput[]): Promise<ResolveResult> => {
+export const resolveOverrides = async (
+  inputs: OverrideInput[],
+  likelyConf: CFBConferenceAbbreviation
+): Promise<ResolveResult> => {
   const matcher = await getTeamMatcher();
   const resolved = new Map<CFBConferenceAbbreviation, ResolvedOverride[]>();
   const unresolvable: UnresolvableOverride[] = [];
   const confDataCache = new Map<CFBConferenceAbbreviation, GameLean[]>();
+  const identifySide = (query: string) =>
+    identifyTeam(matcher, query, (team) => resolveTeamConference(team) === likelyConf);
 
   for (const input of inputs) {
-    const homeMatch = matcher.bestMatch(input.home_team);
-    const awayMatch = matcher.bestMatch(input.away_team);
+    const home = identifySide(input.home_team);
+    const away = identifySide(input.away_team);
 
-    if (!homeMatch || homeMatch.score > 0.4) {
-      unresolvable.push({ input, reason: `Could not identify team "${input.home_team}"` });
+    if (typeof home === 'string') {
+      unresolvable.push({ input, reason: home });
       continue;
     }
-    if (!awayMatch || awayMatch.score > 0.4) {
-      unresolvable.push({ input, reason: `Could not identify team "${input.away_team}"` });
+    if (typeof away === 'string') {
+      unresolvable.push({ input, reason: away });
       continue;
     }
 
-    const homeConf = resolveTeamConference(homeMatch.team);
-    const awayConf = resolveTeamConference(awayMatch.team);
+    const homeConf = resolveTeamConference(home);
+    const awayConf = resolveTeamConference(away);
 
     if (!homeConf || !awayConf) {
       unresolvable.push({ input, reason: 'Could not determine conference for one or both teams' });
@@ -56,7 +63,7 @@ export const resolveOverrides = async (inputs: OverrideInput[]): Promise<Resolve
     if (homeConf !== awayConf) {
       unresolvable.push({
         input,
-        reason: `${homeMatch.team.school} (${homeConf.toUpperCase()}) and ${awayMatch.team.school} (${awayConf.toUpperCase()}) are in different conferences — this matchup doesn't affect conference standings`,
+        reason: `${home.school} (${homeConf.toUpperCase()}) and ${away.school} (${awayConf.toUpperCase()}) are in different conferences — this matchup doesn't affect conference standings`,
       });
       continue;
     }
@@ -75,8 +82,8 @@ export const resolveOverrides = async (inputs: OverrideInput[]): Promise<Resolve
     }
     const games = confDataCache.get(conf)!;
 
-    const homeId = String(homeMatch.team.id);
-    const awayId = String(awayMatch.team.id);
+    const homeId = String(home.id);
+    const awayId = String(away.id);
 
     const game = games.find(
       (g) =>
@@ -87,35 +94,30 @@ export const resolveOverrides = async (inputs: OverrideInput[]): Promise<Resolve
     if (!game) {
       unresolvable.push({
         input,
-        reason: `${homeMatch.team.school} and ${awayMatch.team.school} don't play each other in conference this season`,
+        reason: `${home.school} and ${away.school} don't play each other in conference this season`,
       });
       continue;
     }
 
-    const winnerMatch = matcher.bestMatch(input.winner);
-    if (!winnerMatch || winnerMatch.score > 0.4) {
-      unresolvable.push({ input, reason: `Could not identify winner "${input.winner}"` });
+    const winner = identifyTeam(matcher, input.winner, (team) => team === home || team === away);
+    if (typeof winner === 'string') {
+      unresolvable.push({ input, reason: winner });
       continue;
     }
 
-    const winnerId = String(winnerMatch.team.id);
+    const winnerId = String(winner.id);
     if (winnerId !== homeId && winnerId !== awayId) {
       unresolvable.push({
         input,
-        reason: `Winner "${winnerMatch.team.school}" is not one of the teams in this matchup`,
+        reason: `Winner "${winner.school}" is not one of the teams in this matchup`,
       });
       continue;
     }
 
-    const isHomeWinner = winnerId === game.home.teamId;
+    const { homeScore, awayScore } = calculateDefaultScores(game, winnerId);
 
     if (!resolved.has(conf)) resolved.set(conf, []);
-    resolved.get(conf)!.push({
-      gameId: game._id,
-      winnerTeamId: winnerId,
-      homeScore: isHomeWinner ? 1 : 0,
-      awayScore: isHomeWinner ? 0 : 1,
-    });
+    resolved.get(conf)!.push({ gameId: game._id, winnerTeamId: winnerId, homeScore, awayScore });
   }
 
   return { resolved, unresolvable };

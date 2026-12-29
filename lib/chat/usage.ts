@@ -152,17 +152,22 @@ export const checkAndDeductUsage = async (
 
 export const refundUsage = async (
   anonymousId: string,
-  source: 'free' | 'credits'
+  source: UsageResult['source'],
+  address: string | null
 ): Promise<void> => {
-  if (source === 'free') {
-    await db.chatUser.update({
-      where: { anonymousId },
-      data: { freeUsedInWindow: { decrement: 1 } },
-    });
-  } else {
+  if (source === 'credits') {
     await db.chatUser.update({
       where: { anonymousId },
       data: { purchasedCredits: { increment: 1 } },
     });
+    return;
   }
+  await Promise.all([
+    source === 'free' &&
+      db.chatUser.update({
+        where: { anonymousId },
+        data: { freeUsedInWindow: { decrement: 1 } },
+      }),
+    address && redis && inTime(addressLimit.limit(address, { rate: -1 })),
+  ]);
 };

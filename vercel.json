@@ -1,5 +1,8 @@
 {
   "buildCommand": "prisma migrate deploy && prisma generate && next build",
+  "functions": {
+    "app/api/chat/route.ts": { "supportsCancellation": true }
+  },
   "crons": [
     { "path": "/api/cron/rag-refresh?source=venues", "schedule": "0 4 1 * *" },
     { "path": "/api/cron/rag-refresh?source=conferences", "schedule": "0 5 1 * *" },

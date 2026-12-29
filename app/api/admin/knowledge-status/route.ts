@@ -57,7 +57,10 @@ export const GET = async (request: NextRequest) => {
     lastIngestedAt: latestChunk?.createdAt ?? null,
     byConference: confMap,
     apiKeys: {
-      anthropic: { configured: !!process.env.ANTHROPIC_API_KEY },
+      nvidia: { configured: !!process.env.NVIDIA_API_KEY },
+      cloudflare: {
+        configured: !!process.env.CLOUDFLARE_AI_TOKEN && !!process.env.CLOUDFLARE_ACCOUNT_ID,
+      },
       voyage: { configured: !!process.env.VOYAGE_API_KEY },
     },
     tokenUsage: {

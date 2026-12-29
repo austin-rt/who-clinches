@@ -14,7 +14,8 @@ import {
   SiUpstash,
   SiResend,
   SiGraphql,
-  SiAnthropic,
+  SiNvidia,
+  SiCloudflare,
   SiJest,
 } from 'react-icons/si';
 import type { IconType } from 'react-icons';
@@ -34,7 +35,12 @@ const techStack: { name: string; url: string; icon: IconType }[] = [
   { name: 'Tailwind CSS', url: 'https://tailwindcss.com/docs', icon: SiTailwindcss },
   { name: 'DaisyUI', url: 'https://daisyui.com/components/', icon: SiDaisyui },
   { name: 'GraphQL', url: 'https://graphql.org/learn/', icon: SiGraphql },
-  { name: 'Anthropic', url: 'https://docs.anthropic.com/', icon: SiAnthropic },
+  { name: 'NVIDIA NIM', url: 'https://docs.api.nvidia.com/', icon: SiNvidia },
+  {
+    name: 'Workers AI',
+    url: 'https://developers.cloudflare.com/workers-ai/',
+    icon: SiCloudflare,
+  },
   { name: 'Voyage AI', url: 'https://docs.voyageai.com/', icon: LuCompass },
   { name: 'Resend', url: 'https://resend.com/docs', icon: SiResend },
   { name: 'Jest', url: 'https://jestjs.io/docs/getting-started', icon: SiJest },

@@ -44,9 +44,17 @@ const API_KEYS: {
     features: ['caching'],
   },
   {
-    name: 'Anthropic API Key',
-    url: 'https://console.anthropic.com/settings/keys',
-    description: 'Powers the AI chat analyst.',
+    name: 'NVIDIA API Key',
+    url: 'https://build.nvidia.com/settings/api-keys',
+    description:
+      'Free models for the AI chat analyst. The chat takes turns between NVIDIA and Cloudflare, and runs on either one alone.',
+    features: ['ai-chat'],
+  },
+  {
+    name: 'Cloudflare Workers AI Token',
+    url: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
+    description:
+      'Free models for the AI chat analyst, up to a daily allowance on the Workers free plan. You need the API token and your account ID.',
     features: ['ai-chat'],
   },
   {

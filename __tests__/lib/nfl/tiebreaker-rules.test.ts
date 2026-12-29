@@ -795,6 +795,31 @@ describe('applyNflOverrides', () => {
     expect(result[0].completed).toBe(true);
   });
 
+  it.each([
+    ['the favorite of a level game', 14, 14, [14, 15]],
+    ['the team ahead', 14, 10, [14, 10]],
+  ])('has %s win while it is being played', (_name, homeScore, awayScore, scores) => {
+    const game = createNflGame({
+      homeId: 'A',
+      homeAbbrev: 'A',
+      awayId: 'B',
+      awayAbbrev: 'B',
+      homeScore,
+      awayScore,
+      completed: false,
+    });
+    const live = {
+      ...game,
+      state: 'in' as const,
+      odds: { ...game.odds, favoriteTeamId: 'B' },
+      predictedScore: { home: homeScore, away: awayScore },
+    };
+
+    const [{ home, away }] = applyNflOverrides([live], {});
+
+    expect([home.score, away.score]).toEqual(scores);
+  });
+
   it('applies explicit override over existing scores', () => {
     const game = createNflGame({
       homeId: 'A',

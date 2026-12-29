@@ -47,7 +47,6 @@
     ]
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.96.0",
     "@prisma/client": "^6.19.3",
     "@reduxjs/toolkit": "^2.10.1",
     "@tanstack/react-table": "^8.21.3",
@@ -61,7 +60,6 @@
     "dagre": "^0.8.5",
     "daisyui": "^5.5.0",
     "fast-json-stable-stringify": "^2.1.0",
-    "fuse.js": "^7.3.0",
     "graphql": "^16.14.2",
     "graphql-ws": "^5.14.2",
     "logrocket": "^10.1.1",

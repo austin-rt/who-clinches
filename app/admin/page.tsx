@@ -34,7 +34,8 @@ interface KnowledgeStatus {
   lastIngestedAt: string | null;
   byConference: Record<string, number>;
   apiKeys: {
-    anthropic: { configured: boolean };
+    nvidia: { configured: boolean };
+    cloudflare: { configured: boolean };
     voyage: { configured: boolean };
   };
   tokenUsage: {
@@ -357,7 +358,7 @@ export default function AdminPage() {
         <div className="space-y-1">
           <Toggle
             label="Enabled"
-            description="When off, chat uses fixture responses. When on, chat calls Claude Haiku"
+            description="When off, chat uses fixture responses. When on, chat calls free models on NVIDIA and Cloudflare"
             checked={config.aiChatOn}
             onChange={(v) => updateConfig({ aiChatOn: v })}
           />

@@ -18,11 +18,11 @@ const ProviderLimitNotice = ({ visible }: { visible: boolean }) => {
 
   return (
     <div
-      className="border-t border-base-300 px-4 py-3 text-center text-xs text-warning"
+      className="border-t border-base-300 px-4 py-3 text-center text-sm text-base-content"
       data-testid="provider-limit-notice"
     >
-      The AI is temporarily unavailable — a service-wide limit, not yours. Your credits are safe.
-      Try again in a few minutes.
+      The chat is resting. It runs on free AI models, and they have hit their limit for now. This
+      message didn&apos;t count against yours. Try again later.
     </div>
   );
 };

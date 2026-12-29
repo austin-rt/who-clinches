@@ -306,6 +306,15 @@ export const NFL_TEAMS: NflTeamMeta[] = [
 export const NFL_TEAM_BY_ESPN_ID = new Map(NFL_TEAMS.map((t) => [t.espnId, t]));
 export const NFL_TEAM_BY_ABBREV = new Map(NFL_TEAMS.map((t) => [t.abbrev, t]));
 
+const CITY_ABBREVIATIONS: Record<string, string> = { la: 'los angeles', ny: 'new york' };
+
+export const findTeamsInCity = (city: string): NflTeamMeta[] => {
+  const name = city.toLowerCase();
+  return NFL_TEAMS.filter((t) =>
+    t.displayName.toLowerCase().startsWith(`${CITY_ABBREVIATIONS[name] ?? name} `)
+  );
+};
+
 export const NFL_DIVISIONS: NflDivisionId[] = [
   'AFC East',
   'AFC North',
