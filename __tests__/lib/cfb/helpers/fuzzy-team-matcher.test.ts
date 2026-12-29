@@ -163,6 +163,29 @@ describe('createTeamMatcher', () => {
     expect(createTeamMatcher(close).correctNames('Did Northern win?')).toBe('Did Northern win?');
   });
 
+  it('finds no shorter school inside a name written twice', () => {
+    const ohio = { ...TEAMS[0], id: 8, school: 'Ohio', mascot: 'Bobcats', alternateNames: [] };
+    const named = createTeamMatcher([...TEAMS, ohio]).findNamedTeams(
+      'Did Ohio State win and can Ohio State clinch?'
+    );
+    expect(named.map(({ name }) => name)).toEqual(['Ohio State']);
+  });
+
+  it('leaves a nickname of two words that holds a misspelling of another', () => {
+    const [tulsa, miami] = [
+      ['Tulsa', 'Golden Hurricane'],
+      ['Miami', 'Hurricanes'],
+    ].map(([school, mascot], i) => ({
+      ...TEAMS[0],
+      id: 20 + i,
+      school,
+      mascot,
+      alternateNames: [],
+    }));
+    const question = 'How are the Tulsa Golden Hurricane doing?';
+    expect(createTeamMatcher([tulsa, miami]).correctNames(question)).toBe(question);
+  });
+
   it('corrects a school of three words', () => {
     const sanDiego = { ...TEAMS[0], school: 'San Diego State' };
     expect(createTeamMatcher([sanDiego]).correctNames('Did San Deigo State win?')).toBe(

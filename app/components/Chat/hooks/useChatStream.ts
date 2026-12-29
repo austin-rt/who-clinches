@@ -53,6 +53,8 @@ export const useChatStream = ({
       setProviderLimit(false);
 
       let assistantId = '';
+      let bubbleCount = 0;
+      let hasText = false;
 
       const doFetch = async (): Promise<void> => {
         const controller = new AbortController();
@@ -133,19 +135,18 @@ export const useChatStream = ({
             const data = JSON.parse(line.slice(6));
 
             if (data.type === 'delta') {
+              hasText = true;
               if (needsNewBubble) {
                 needsNewBubble = false;
                 setShowTyping(false);
-                assistantId = `assistant-${Date.now()}`;
-                setMessages((prev) => [
-                  ...prev,
-                  { id: assistantId, role: 'assistant', content: data.text },
-                ]);
+                bubbleCount += 1;
+                assistantId = `assistant-${Date.now()}-${bubbleCount}`;
+                const id = assistantId;
+                setMessages((prev) => [...prev, { id, role: 'assistant', content: data.text }]);
               } else {
+                const id = assistantId;
                 setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId ? { ...m, content: m.content + data.text } : m
-                  )
+                  prev.map((m) => (m.id === id ? { ...m, content: m.content + data.text } : m))
                 );
               }
             } else if (data.type === 'break') {
@@ -188,7 +189,9 @@ export const useChatStream = ({
             {
               id: `error-${Date.now()}`,
               role: 'assistant',
-              content: 'Sorry, something went wrong. Try again.',
+              content: hasText
+                ? 'The answer was cut off. Try again.'
+                : 'Sorry, something went wrong. Try again.',
             },
           ]);
         }

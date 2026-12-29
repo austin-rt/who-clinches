@@ -96,14 +96,16 @@ export const simulateNflScenario = (
       continue;
     }
     const closeness = (g: NflGame) =>
-      (g.week === pick.week ? 4 : 0) +
-      (g.completed ? 0 : 2) +
-      (g.home.teamId === home.espnId ? 1 : 0);
+      (g.completed ? 0 : 2) + (g.home.teamId === home.espnId ? 1 : 0);
     const [game] = games
-      .filter((g) => hasTeam(g, home) && hasTeam(g, away))
+      .filter(
+        (g) =>
+          hasTeam(g, home) && hasTeam(g, away) && (pick.week === undefined || g.week === pick.week)
+      )
       .sort((a, b) => closeness(b) - closeness(a));
     if (!game) {
-      problems.push(`The ${home.name} and the ${away.name} do not play each other this season.`);
+      const when = pick.week === undefined ? 'this season' : `in week ${pick.week}`;
+      problems.push(`The ${home.name} and the ${away.name} do not play each other ${when}.`);
       continue;
     }
     overrides[game.id] = calculateDefaultScores(game, winner.espnId);

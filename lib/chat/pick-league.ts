@@ -63,7 +63,7 @@ const NFL_SHORT_NAMES = [
   'phins',
   'vikes',
 ];
-const ABBREVIATIONS_THAT_ARE_WORDS = ['CAR', 'DEN', 'MIN', 'NE', 'NO', 'SEA', 'TEN'];
+const ABBREVIATIONS_THAT_ARE_WORDS = ['NO', 'TEN'];
 const NAMES_ONLY_IN_CAPITALS = ['Pack', 'LA(?! (?:Tech|Monroe|Lafayette)\\b)', 'NY'];
 
 const toWords = (names: string[], flags: string): RegExp =>

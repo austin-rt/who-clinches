@@ -291,6 +291,28 @@ const formatStandings = (data: ConferenceData): string => {
   return `${divisions}First in the standings: ${firstPlace.join(', ')}. Winning or losing the championship game does not change the order.\n\nStandings from the games already played, ties broken with the official tiebreakers:\n${lines.join('\n')}${matchup}`;
 };
 
+const describeTitleGame = (
+  title: GameLean,
+  getSideName: (side: GameLean['home']) => string,
+  formatFixture: (game: GameLean) => string
+): string => {
+  if (title.completed) return `${formatResult(title, getSideName)}, final`;
+  return `${formatFixture(title)}, ${title.state === 'in' ? 'being played now' : 'not played yet'}`;
+};
+
+const describeGamesLeft = (
+  next: GameLean[],
+  live: GameLean[],
+  title: GameLean | undefined,
+  formatFixture: (game: GameLean) => string
+): string => {
+  if (next.length > 0) return `Next games:\n${formatWeeks(next, formatFixture)}`;
+  if (live.some((g) => g !== title)) {
+    return 'No regular season game is left to start, and the games being played now are the last.';
+  }
+  return 'Every regular season game has been played.';
+};
+
 const formatGames = (data: ConferenceData): string => {
   const { games, teams } = data;
   const names = new Map(teams.map((t) => [t._id, t.shortDisplayName]));
@@ -308,16 +330,12 @@ const formatGames = (data: ConferenceData): string => {
   const next = left.filter((g) => g.week === left[0].week);
 
   return [
-    title
-      ? `Championship game: ${title.completed ? `${formatResult(title, getSideName)}, final` : `${formatFixture(title)}, not played yet`}.`
-      : '',
+    title ? `Championship game: ${describeTitleGame(title, getSideName, formatFixture)}.` : '',
     live.length > 0
       ? `Being played now, not final:\n${live.map((g) => formatLiveGame(g, getSideName)).join('\n')}`
       : '',
     formatLatestGames(regular, getSideName),
-    next.length > 0
-      ? `Next games:\n${formatWeeks(next, formatFixture)}`
-      : 'Every regular season game has been played.',
+    describeGamesLeft(next, live, title, formatFixture),
     regular.some((g) => g.completed)
       ? `Every result so far, by team:\n${teams
           .map((t) => `${t.shortDisplayName}: ${formatResults(regular, t._id, getSideName)}`)

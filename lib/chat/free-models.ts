@@ -42,7 +42,10 @@ interface Provider {
 }
 
 interface Completion {
-  choices?: Array<{ message?: { content?: string | null; tool_calls?: ToolCall[] | null } }>;
+  choices?: Array<{
+    message?: { content?: string | null; tool_calls?: ToolCall[] | null };
+    finish_reason?: string | null;
+  }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
@@ -63,7 +66,7 @@ class ProviderRefusal extends Error {
   }
 }
 
-const restKey = (provider: Provider): string => `chat:rest:${provider.name}`;
+const RESTS_KEY = 'chat:rests';
 
 export const getProviders = (): Provider[] => {
   const providers: Provider[] = [
@@ -86,7 +89,7 @@ export const getProviders = (): Provider[] => {
 const getRestSeconds = async (provider: Provider): Promise<number> => {
   if (!redis) return 0;
   try {
-    const until = await redis.get<number>(restKey(provider));
+    const until = await redis.zscore(RESTS_KEY, provider.name);
     return until ? Math.max(0, Math.ceil((until - Date.now()) / 1000)) : 0;
   } catch (error) {
     await logError(error, { action: 'chat-model-rest-read', provider: provider.name });
@@ -97,7 +100,11 @@ const getRestSeconds = async (provider: Provider): Promise<number> => {
 const rest = async (provider: Provider, seconds: number): Promise<void> => {
   if (!redis || seconds <= 0) return;
   try {
-    await redis.set(restKey(provider), Date.now() + seconds * 1000, { ex: seconds });
+    await redis.zadd(
+      RESTS_KEY,
+      { gt: true },
+      { score: Date.now() + seconds * 1000, member: provider.name }
+    );
   } catch (error) {
     await logError(error, { action: 'chat-model-rest-write', provider: provider.name });
   }
@@ -169,10 +176,14 @@ const askProvider = async (
   if (!response.ok) throw await readRefusal(response);
 
   const completion: Completion = await response.json();
-  const message = completion.choices?.[0]?.message;
+  const [choice] = completion.choices ?? [];
+  const message = choice?.message;
   const text = (message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
   const toolCalls = tools.length > 0 ? (message?.tool_calls ?? []) : [];
   if (!text && toolCalls.length === 0) throw new ProviderRefusal('Answered with nothing', 0);
+  if (choice?.finish_reason === 'length') {
+    throw new ProviderRefusal('Answered past the token limit', 0);
+  }
 
   return {
     text,

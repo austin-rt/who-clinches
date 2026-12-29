@@ -23,8 +23,8 @@ describe('formatNflContext', () => {
         beat(winner, NFC_OPPONENTS[i], 2),
       ]);
     const jetsLeft = makeNflGame(3, ['NYJ', null], ['GB', null], 'pre');
-    const readAfc = (games: NflGame[]) =>
-      formatNflContext(games, 2026)
+    const readAfc = (games: NflGame[], season = 2026) =>
+      formatNflContext(games, season)
         .match(/on record:\nAFC: (.*)/)?.[1]
         .split(', ') ?? [];
 
@@ -40,6 +40,10 @@ describe('formatNflContext', () => {
 
     it('leave out a team when only two wild cards are out of reach', () => {
       expect(readAfc([...wins(WINNERS.slice(0, 5)), jetsLeft])).not.toContain('New York Jets');
+    });
+
+    it('take a team when both wild cards of a season before 2020 are out of reach', () => {
+      expect(readAfc([...wins(WINNERS.slice(0, 5)), jetsLeft], 2019)).toContain('New York Jets');
     });
 
     it('leave out a team that can still win its division', () => {
@@ -65,13 +69,13 @@ describe('formatNflContext', () => {
         'Jets',
         'are in by winning out',
         [...wins(WINNERS.slice(0, 2)), jetsLeft],
-        'Not eliminated from the playoffs. In for certain if they win every game they have left.',
+        'Not eliminated. In for certain if they win every game they have left.',
       ],
       [
         'Jets',
         'are neither',
         [...wins(WINNERS.slice(0, 3)), jetsLeft],
-        '(week 3). Not eliminated from the playoffs.',
+        '(week 3). Not eliminated on record, though a tiebreaker could still leave them out.',
       ],
       ['Jets', 'missed the playoffs', wins(WINNERS), 'Missed the playoffs.'],
       ['Bills', 'made the playoffs', wins(WINNERS), 'Made the playoffs.'],

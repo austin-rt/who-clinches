@@ -102,6 +102,7 @@ describe('pickLeague', () => {
     ['a short nickname with no "the" on its page', 'Go Pack go', 'NFL'],
     ['a nickname only fans use, on its page', 'What if the Hawks lose?', 'NFL'],
     ['an abbreviation a school shares, on its page', 'What if BUF loses?', 'NFL'],
+    ['an abbreviation that is also a word, in capitals', 'What if DEN wins out?', 'sec'],
     ['a city that starts like a school, elsewhere', 'What if Kansas City loses?', 'sec'],
     ['a city with no school, elsewhere', 'What if Green Bay loses?', 'sec'],
     ['a shared city playing an NFL team', 'What if Miami beats the Bills?', 'acc'],

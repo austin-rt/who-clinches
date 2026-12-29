@@ -38,10 +38,13 @@ const openChat = () => {
   };
   return {
     result,
-    receive: async (event: object) => {
+    receive: async (...events: object[]) => {
       const resolve = await read();
       await act(async () => {
-        resolve({ done: false, value: encode(event) });
+        const parts = events.map(encode);
+        const value = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
+        parts.reduce((at, part) => (value.set(part, at), at + part.length), 0);
+        resolve({ done: false, value });
         await Promise.resolve();
       });
     },
@@ -96,6 +99,25 @@ describe('useChatStream', () => {
     expect(getTexts()).toEqual(['Who leads?', 'Looking that up...', 'Alabama leads.']);
   });
 
+  it('keeps each bubble its own text when a break and both texts come in one read', async () => {
+    const { result, receive, finish, getTexts } = openChat();
+
+    await receive(
+      { type: 'delta', text: 'Looking' },
+      { type: 'delta', text: ' that up...' },
+      { type: 'break' },
+      { type: 'delta', text: 'Alabama leads.' },
+      { type: 'delta', text: ' Georgia is second.' }
+    );
+    await finish();
+
+    const ids = result.current.messages.map((m) => m.id);
+    expect([getTexts(), new Set(ids).size]).toEqual([
+      ['Who leads?', 'Looking that up...', 'Alabama leads. Georgia is second.'],
+      3,
+    ]);
+  });
+
   it('says the chat is resting with no error in the chat', async () => {
     const { result, receive, getTexts } = openChat();
 
@@ -127,7 +149,7 @@ describe('useChatStream', () => {
     await end();
 
     await waitFor(() => expect(result.current.isStreaming).toBe(false));
-    expect(getTexts().at(-1)).toBe('Sorry, something went wrong. Try again.');
+    expect(getTexts().at(-1)).toBe('The answer was cut off. Try again.');
   });
 
   it('asks for another try when the answer fails', async () => {

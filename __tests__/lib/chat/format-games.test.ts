@@ -65,6 +65,11 @@ describe('a finished game', () => {
     expect(formatResult(titleLoss, getName)).toBe('Georgia beat Alabama 28-7');
   });
 
+  it('names no winner of a tie', () => {
+    const tie = makeGame(['g', 13], ['a', 13], { week: 3 });
+    expect(formatResult(tie, getName)).toBe('Georgia and Alabama tied 13-13');
+  });
+
   it('is left out for a team that did not play in it', () => {
     expect(formatLastGame([titleLoss], 'o', getName)).toBe('none played yet');
   });

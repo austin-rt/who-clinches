@@ -357,8 +357,10 @@ export const POST = async (request: NextRequest) => {
   let refund: Promise<void> | undefined;
   let answered = false;
   let stopped = false;
+  const stopModels = new AbortController();
   const stop = () => {
     stopped = true;
+    stopModels.abort();
     return giveBack();
   };
   let finish!: () => void;
@@ -850,7 +852,7 @@ export const POST = async (request: NextRequest) => {
               messages,
               round < MAX_TOOL_ROUNDS ? tools : [],
               round === 0 && mustSimulate ? whatIfTool.name : undefined,
-              request.signal
+              stopModels.signal
             );
             inputTokens += reply.inputTokens;
             outputTokens += reply.outputTokens;

@@ -9,7 +9,7 @@ import {
   formatSchedulesLeft,
   formatWeeks,
 } from '@/lib/chat/format-games';
-import { NFL_TEAM_BY_ESPN_ID, NFL_TEAMS } from '@/lib/nfl/constants';
+import { getWildCardCount, NFL_TEAM_BY_ESPN_ID, NFL_TEAMS } from '@/lib/nfl/constants';
 import { getDefaultNflSeason } from '@/lib/nfl/helpers/get-default-season-nfl';
 import { reshapeEspnGames } from '@/lib/nfl/reshape-espn';
 import { runNflSimulation } from '@/lib/nfl/runNflSimulation';
@@ -50,9 +50,11 @@ const getRace = (entries: NflStandingEntry[], games: NflGame[]): Race => {
   };
 };
 
-const WILD_CARDS = 3;
-
-const getEliminated = (divisions: NflStandingEntry[][], games: NflGame[]): NflStandingEntry[] =>
+const getEliminated = (
+  divisions: NflStandingEntry[][],
+  games: NflGame[],
+  wildCards: number
+): NflStandingEntry[] =>
   divisions.flatMap((division) =>
     division.filter((entry) => {
       const most = countWins(entry) + countLeft(games, entry);
@@ -61,7 +63,7 @@ const getEliminated = (divisions: NflStandingEntry[][], games: NflGame[]): NflSt
       const wildCardsTaken = divisions
         .map((entries) => Math.max(0, countAhead(entries) - 1))
         .reduce((sum, count) => sum + count, 0);
-      return countAhead(division) > 0 && wildCardsTaken >= WILD_CARDS;
+      return countAhead(division) > 0 && wildCardsTaken >= wildCards;
     })
   );
 
@@ -126,7 +128,8 @@ const formatTie = ({ procedure, teams, steps }: NflTieLog): string => {
 
 const getInByWinningOut = (
   divisions: NflStandingEntry[][],
-  games: NflGame[]
+  games: NflGame[],
+  wildCards: number
 ): NflStandingEntry[] => {
   const getMost = (entry: NflStandingEntry) => countWins(entry) + countLeft(games, entry);
   return divisions.flatMap((division) =>
@@ -134,7 +137,7 @@ const getInByWinningOut = (
       if (countLeft(games, entry) === 0) return false;
       const canReach = (other: NflStandingEntry) =>
         other !== entry && getMost(other) >= getMost(entry);
-      return !division.some(canReach) || divisions.flat().filter(canReach).length < WILD_CARDS;
+      return !division.some(canReach) || divisions.flat().filter(canReach).length < wildCards;
     })
   );
 };
@@ -151,13 +154,14 @@ const getOut = (
   conference: 'AFC' | 'NFC',
   seeds: NflStandingEntry[],
   divisionStandings: Record<string, NflStandingEntry[]>,
-  games: NflGame[]
+  games: NflGame[],
+  wildCards: number
 ): NflStandingEntry[] => {
   const divisions = getConferenceDivisions(conference, divisionStandings);
   const seeded = seeds.map((e) => e.teamId);
   return games.every((g) => g.completed)
     ? divisions.flat().filter((e) => !seeded.includes(e.teamId))
-    : getEliminated(divisions, games);
+    : getEliminated(divisions, games, wildCards);
 };
 
 const formatTeams = (conference: 'AFC' | 'NFC', teams: NflStandingEntry[]): string =>
@@ -172,7 +176,10 @@ const describePlayoffChance = (
   const isOut = out.some((e) => e.teamId === teamId);
   if (isOver) return isOut ? 'Missed the playoffs.' : 'Made the playoffs.';
   if (isOut) return 'Eliminated from the playoffs for certain.';
-  return `Not eliminated from the playoffs.${sure.some((e) => e.teamId === teamId) ? ' In for certain if they win every game they have left.' : ''}`;
+  if (sure.some((e) => e.teamId === teamId)) {
+    return 'Not eliminated. In for certain if they win every game they have left.';
+  }
+  return 'Not eliminated on record, though a tiebreaker could still leave them out.';
 };
 
 const formatSchedules = (games: NflGame[], seeds: NflStandingEntry[]): string => {
@@ -220,12 +227,13 @@ export const formatNflContext = (games: NflGame[], season: number, question = ''
   const isOver = played.length === games.length;
   const left = games.filter((g) => !g.completed && g.state !== 'in');
   const next = left.filter((g) => g.week === left[0].week || g.week === (left[0].week ?? 0) + 1);
+  const wildCards = getWildCardCount(season);
   const [afcOut, nfcOut] = [
-    getOut('AFC', bracket.afc, divisionStandings, games),
-    getOut('NFC', bracket.nfc, divisionStandings, games),
+    getOut('AFC', bracket.afc, divisionStandings, games, wildCards),
+    getOut('NFC', bracket.nfc, divisionStandings, games, wildCards),
   ];
   const [afcSure, nfcSure] = (['AFC', 'NFC'] as const).map((conference) =>
-    getInByWinningOut(getConferenceDivisions(conference, divisionStandings), games)
+    getInByWinningOut(getConferenceDivisions(conference, divisionStandings), games, wildCards)
   );
 
   const standings =

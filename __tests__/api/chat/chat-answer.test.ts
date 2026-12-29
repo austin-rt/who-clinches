@@ -428,6 +428,19 @@ describe('POST /api/chat', () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
+  it('stops the model call when the visitor stops the answer', async () => {
+    const { held, release } = holdBack<ModelAnswer>();
+    mockAsk.mockReturnValue(held);
+    const response = await post('Who leads?', 'sec');
+    await letItRun();
+
+    await response.body?.cancel();
+    const [, , , signal] = mockAsk.mock.calls[0];
+    release(reply({ text: 'Alabama leads.' }));
+
+    expect(signal?.aborted).toBe(true);
+  });
+
   it('gives one message back when both providers rest as the visitor stops', async () => {
     const { held, release } = holdBack<void>();
     jest.mocked(refundUsage).mockReturnValueOnce(held);

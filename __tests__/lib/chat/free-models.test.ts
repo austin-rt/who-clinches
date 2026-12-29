@@ -8,15 +8,18 @@ import {
 import { logError } from '@/lib/errorLogger';
 
 const store = new Map<string, number>();
-const mockSet = jest.fn<Promise<string>, [string, number, { ex: number }]>((key, value) => {
-  store.set(key, value);
-  return Promise.resolve('OK');
-});
+type Rest = { score: number; member: string };
+const mockZadd = jest.fn<Promise<number>, [string, { gt: boolean }, Rest]>(
+  (_key, _options, { score, member }) => {
+    store.set(member, score);
+    return Promise.resolve(1);
+  }
+);
 
 jest.mock('@/lib/redis', () => ({
   redis: {
-    get: (key: string) => Promise.resolve(store.get(key) ?? null),
-    set: (key: string, value: number, options: { ex: number }) => mockSet(key, value, options),
+    zscore: (_key: string, member: string) => Promise.resolve(store.get(member) ?? null),
+    zadd: (key: string, options: { gt: boolean }, rest: Rest) => mockZadd(key, options, rest),
   },
 }));
 
@@ -78,6 +81,16 @@ describe('the free models', () => {
     expect((await ask()).text).toBe('From the other one');
   });
 
+  it('answer from the other provider, resting none, when the first is cut off at its limit', async () => {
+    refuseWith(() =>
+      Response.json({ choices: [{ message: { content: 'Alabama is' }, finish_reason: 'length' }] })
+    );
+
+    const { text } = await ask();
+
+    expect([text, mockZadd.mock.calls.length]).toEqual(['From the other one', 0]);
+  });
+
   it.each([
     ['a daily allowance used up', 429, { errors: [{ code: 4006 }] }, {}, ONE_HOUR],
     ['the documented allowance code', 429, { errors: [{ code: 3036 }] }, {}, ONE_HOUR],
@@ -90,8 +103,8 @@ describe('the free models', () => {
 
     await ask();
 
-    expect(mockSet.mock.calls).toEqual([
-      ['chat:rest:nvidia', NOW + seconds * 1000, { ex: seconds }],
+    expect(mockZadd.mock.calls).toEqual([
+      ['chat:rests', { gt: true }, { score: NOW + seconds * 1000, member: 'nvidia' }],
     ]);
   });
 
@@ -117,7 +130,7 @@ describe('the free models', () => {
     expect([
       askedNames(),
       mockFetch.mock.calls[0][1].signal?.aborted,
-      mockSet.mock.calls.length,
+      mockZadd.mock.calls.length,
     ]).toEqual([['nvidia'], true, 0]);
   }, 2000);
 
@@ -130,7 +143,7 @@ describe('the free models', () => {
 
     await ask();
 
-    expect(mockSet.mock.calls[0][2]).toEqual({ ex: 60 });
+    expect(mockZadd.mock.calls[0][2]).toEqual({ score: NOW + 60_000, member: 'nvidia' });
   });
 
   it.each([
@@ -140,11 +153,11 @@ describe('the free models', () => {
   ])('try the other provider with no rest after %s', async (_name, makeRefusal) => {
     refuseWith(makeRefusal);
 
-    expect([(await ask()).text, mockSet.mock.calls.length]).toEqual(['From the other one', 0]);
+    expect([(await ask()).text, mockZadd.mock.calls.length]).toEqual(['From the other one', 0]);
   });
 
   it('are not asked while they rest', async () => {
-    store.set('chat:rest:nvidia', NOW + 60_000);
+    store.set('nvidia', NOW + 60_000);
     mockFetch.mockResolvedValue(answer({ content: 'Alabama' }));
 
     await ask();
@@ -177,8 +190,8 @@ describe('the free models', () => {
   });
 
   it('call nobody when both rest', async () => {
-    store.set('chat:rest:nvidia', NOW + 60_000);
-    store.set('chat:rest:cloudflare', NOW + 60_000);
+    store.set('nvidia', NOW + 60_000);
+    store.set('cloudflare', NOW + 60_000);
 
     await expect(ask()).rejects.toThrow(ModelsRestingError);
     expect(mockFetch).not.toHaveBeenCalled();
@@ -227,9 +240,9 @@ describe('the free models', () => {
   });
 
   it('are resting only when both are, until the first is back', async () => {
-    store.set('chat:rest:nvidia', NOW + 90_000);
+    store.set('nvidia', NOW + 90_000);
     const withOneResting = await getModelsRestSeconds();
-    store.set('chat:rest:cloudflare', NOW + 30_000);
+    store.set('cloudflare', NOW + 30_000);
 
     expect([withOneResting, await getModelsRestSeconds()]).toEqual([0, 30]);
   });
@@ -242,7 +255,7 @@ describe('the free models', () => {
   });
 
   it('are listed with the time each comes back', async () => {
-    store.set('chat:rest:cloudflare', NOW + ONE_HOUR * 1000);
+    store.set('cloudflare', NOW + ONE_HOUR * 1000);
 
     expect(await getRestingProviders()).toEqual([
       { name: 'cloudflare', until: '2026-12-27T19:00:00.000Z' },

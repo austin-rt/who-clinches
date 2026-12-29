@@ -254,6 +254,26 @@ describe('formatConferenceContext', () => {
     );
   });
 
+  it('says a championship game that has kicked off is being played', async () => {
+    const title = makeGame(15, [GEORGIA, null], [ALABAMA, null], {
+      notes: 'SEC Championship',
+      startDate: '2025-12-06T20:00:00Z',
+    });
+    expect(await describeSeason([...PLAYED, title])).toContain(
+      'Championship game: Georgia at Alabama, being played now.'
+    );
+  });
+
+  it('does not call the regular season played while its last game is being played', async () => {
+    const text = await describeSeason([
+      ...PLAYED,
+      makeGame(5, [ALABAMA, null], [AUBURN, null], { startDate: '2025-10-01T20:00:00Z' }),
+    ]);
+    expect(text).toContain(
+      'No regular season game is left to start, and the games being played now are the last.'
+    );
+  });
+
   it('lists only the next week that has games left', async () => {
     const later = { startDate: '2999-10-01T20:00:00Z' };
     const text = await describeSeason([

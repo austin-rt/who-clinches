@@ -85,7 +85,7 @@ export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
     let rest = query;
     return names.flatMap(({ name, teams: named, pattern }) => {
       if (!pattern.test(rest)) return [];
-      rest = rest.replace(pattern, ' ');
+      rest = rest.replace(new RegExp(pattern.source, `${pattern.flags}g`), ' ');
       return [{ name, teams: named }];
     });
   };
@@ -101,9 +101,13 @@ export const createTeamMatcher = (teams: TeamIndexEntry[]) => {
           return { start: first.index, end: last.index + last[0].length };
         })
       );
+      const exact = phrases.filter(({ start, end }) =>
+        teamsByName.has(text.slice(start, end).toLowerCase())
+      );
       const misspelled = phrases.find(({ start, end }) => {
         const phrase = text.slice(start, end).toLowerCase();
-        return !teamsByName.has(phrase) && isMisspelling(phrase, name.toLowerCase(), isSchool);
+        const isInsideName = exact.some((name) => name.start <= start && end <= name.end);
+        return !isInsideName && isMisspelling(phrase, name.toLowerCase(), isSchool);
       });
       if (!misspelled) return text;
       return text.slice(0, misspelled.start) + name + text.slice(misspelled.end);

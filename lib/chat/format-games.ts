@@ -160,6 +160,9 @@ export const formatToday = (now: Date): string =>
   });
 
 export const formatResult = (game: Game, getName: GetName): string => {
+  if ((game.home.score ?? 0) === (game.away.score ?? 0)) {
+    return `${getName(game.away)} and ${getName(game.home)} tied ${game.home.score ?? 0}-${game.away.score ?? 0}`;
+  }
   const [winner, loser] =
     (game.home.score ?? 0) >= (game.away.score ?? 0)
       ? [game.home, game.away]

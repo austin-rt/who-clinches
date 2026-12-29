@@ -144,6 +144,12 @@ describe('simulateNflScenario', () => {
     );
   });
 
+  it('simulates nothing for two teams that do not meet in the week it is given', () => {
+    expect(pick('Patriots', 3)).toBe(
+      'The Patriots and the Bills do not play each other in week 3. Nothing was simulated.'
+    );
+  });
+
   it('simulates nothing for a winner that is not in the game', () => {
     expect(pick('Bears')).toBe(
       'Could not read Bears winning Bills at Patriots. Nothing was simulated.'
